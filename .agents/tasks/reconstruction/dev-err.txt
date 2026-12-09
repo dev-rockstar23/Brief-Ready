@@ -1,0 +1,7 @@
+[31m(!) Failed to run dependency scan. Skipping dependency pre-bundling. Error: The following dependencies are imported but could not be resolved:
+
+  [36mbase44:document[31m [37m[2m(imported by D:/Discord Projects/Hackathon/CodeWithPune/briefready2/src/routes/__root.jsx)[22m[31m
+
+Are they installed?
+    at file:///D:/Discord%20Projects/Hackathon/CodeWithPune/briefready2/node_modules/vite/dist/node/chunks/node.js:29803:33
+    at async file:///D:/Discord%20Projects/Hackathon/CodeWithPune/briefready2/node_modules/vite/dist/node/chunks/node.js:36399:15[39m
