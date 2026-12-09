@@ -1,5 +1,4 @@
-﻿import { createRootRouteWithContext, Outlet, ScrollRestoration } from "@tanstack/react-router";
-import { HeadContent, Scripts } from "@tanstack/react-start";
+﻿import { createRootRouteWithContext, HeadContent, Outlet, Scripts, ScrollRestoration } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 // base44:document is a virtual module served by the Base44 Vite plugin.
 import { Base44Scripts } from "base44:document";
