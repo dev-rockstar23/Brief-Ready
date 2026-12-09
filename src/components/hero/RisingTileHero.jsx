@@ -3,9 +3,9 @@ import "./rising-tile.css";
 import { createTileScene } from "./tileScene";
 
 const SPECS = [
-  { dt: "Verified quotes", dd: "Every claim" },
-  { dt: "Rules-based risk", dd: "No black box" },
-  { dt: "Editable brief", dd: "Yours to send" },
+  { dt: "Input",  dd: "Client message" },
+  { dt: "Output", dd: "Verified brief" },
+  { dt: "Radar",  dd: "Risk score" },
 ];
 
 export default function RisingTileHero() {
@@ -20,24 +20,25 @@ export default function RisingTileHero() {
 
   return (
     <section className="rising-tile">
-      {/* pointer-events-auto so mouse tracking works through the canvas */}
+      {/* Full-section canvas — pointer-events on so mouse tracking works */}
       <canvas ref={canvasRef} className="gl" aria-hidden="true" style={{ pointerEvents: "auto" }} />
 
       <div className="hero">
+        {/* Top bar */}
         <div className="hero-block hero-top">
           <div>
             <p className="eyebrow" style={{
-              background: "linear-gradient(105deg, #ff780a 0%, #fff8f0 40%, #ff780a 100%)",
+              background: "linear-gradient(105deg, #ff780a 0%, #fff8f0 42%, #ff780a 100%)",
               backgroundSize: "200% auto",
               WebkitBackgroundClip: "text",
               WebkitTextFillColor: "transparent",
               backgroundClip: "text",
               animation: "brand-sweep 2.8s linear infinite",
             }}>BriefReady</p>
-            <p className="tagline">Turn a vague client message into a verified scope.</p>
+            <p className="tagline">Scope intelligence for client work</p>
             <p className="status on">
               <span className="dot" />
-              Analysis engine active
+              Signal 17-19 &nbsp;·&nbsp; Locked
             </p>
           </div>
 
@@ -51,6 +52,7 @@ export default function RisingTileHero() {
           </dl>
         </div>
 
+        {/* Bottom CTA — centred over the tile glow */}
         <div className="hero-block hero-bottom">
           <h1 className="hero-title">
             <span>Vague briefs,</span>

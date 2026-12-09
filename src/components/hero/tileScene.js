@@ -1,124 +1,148 @@
 import * as THREE from "three";
 
-const TILE_ROWS = 10;
-const TILE_COLS = 20;
-const TILE_GAP = 0.14;
-const WAVE_SPEED = 0.00055;
-const HOVER_RADIUS = 2.8;      // world-space radius of the hover "push"
-const HOVER_LIFT = 2.2;        // max units a tile rises under the cursor
-const IDLE_AMPLITUDE = 0.38;   // gentle background wave height
-const AMBIENT_OPACITY = 0.13;  // resting tile opacity
-const HOVER_OPACITY = 0.72;    // tile opacity at cursor centre
-
 /**
- * Creates an interactive rising-tile Three.js scene.
+ * Perspective grid floor with a glowing centre tile that follows the mouse.
+ * The camera looks at the floor from a low angle — exactly like the screenshot.
  * Returns { dispose() }.
  */
 export function createTileScene(canvas) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // ── Renderer ─────────────────────────────────────────────────────────────
+  // ── Renderer ──────────────────────────────────────────────────────────────
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setClearColor(0x000000, 0);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-  // ── Scene / camera ────────────────────────────────────────────────────────
+  // ── Scene ─────────────────────────────────────────────────────────────────
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-  camera.position.set(0, 5.5, 16);
-  camera.lookAt(0, 0, 0);
 
-  // ── Lighting ──────────────────────────────────────────────────────────────
-  const ambient = new THREE.AmbientLight(0xffffff, 0.4);
-  scene.add(ambient);
-  const spotLight = new THREE.PointLight(0xff780a, 6, 18, 2);
-  spotLight.position.set(0, 6, 4);
-  scene.add(spotLight);
+  // ── Camera — low-angle perspective looking across the floor ───────────────
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+  camera.position.set(0, 5, 10);
+  camera.lookAt(0, 0, -6);
 
-  // ── Geometry / material ───────────────────────────────────────────────────
-  const tileW = 1;
-  const tileH = 0.7;
-  const geo = new THREE.BoxGeometry(tileW - TILE_GAP, 0.07, tileH - TILE_GAP);
+  // ── Lights ────────────────────────────────────────────────────────────────
+  scene.add(new THREE.AmbientLight(0x111111, 1));
 
-  // Per-instance colour array — orange base, lerps to white at hover
-  const count = TILE_ROWS * TILE_COLS;
-  const colors = new Float32Array(count * 3);
-  const baseColor = new THREE.Color(0xff780a);
-  const hoverColor = new THREE.Color(0xfff0e0);
-  for (let i = 0; i < count; i++) {
-    colors[i * 3] = baseColor.r;
-    colors[i * 3 + 1] = baseColor.g;
-    colors[i * 3 + 2] = baseColor.b;
-  }
-  const colorAttr = new THREE.InstancedBufferAttribute(colors, 3);
-  geo.setAttribute("instanceColor", colorAttr);
+  // The orange point light sits just above the active tile and casts the glow
+  const glow = new THREE.PointLight(0xff780a, 0, 20, 1.6);
+  glow.position.set(0, 0.5, 0);
+  glow.castShadow = true;
+  scene.add(glow);
 
-  const mat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,       // tinted per-instance via instanceColor
-    transparent: true,
-    opacity: AMBIENT_OPACITY,
-    metalness: 0.1,
-    roughness: 0.6,
+  // Soft fill from above so non-active tiles are faintly visible
+  const fill = new THREE.PointLight(0x1a0a00, 2, 40, 2);
+  fill.position.set(0, 12, 0);
+  scene.add(fill);
+
+  // ── Grid of flat floor tiles ───────────────────────────────────────────────
+  const COLS = 22;
+  const ROWS = 18;
+  const TILE_SIZE = 1.0;
+  const GAP = 0.06;
+  const STEP = TILE_SIZE + GAP;
+
+  const tileGeo = new THREE.BoxGeometry(TILE_SIZE, 0.06, TILE_SIZE);
+
+  // Dark tile material — slightly reflective
+  const tileMat = new THREE.MeshStandardMaterial({
+    color: 0x1a1a1a,
+    metalness: 0.3,
+    roughness: 0.8,
   });
-  mat.onBeforeCompile = (shader) => {
-    // Inject per-instance opacity driven by a second buffer attribute
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <color_pars_vertex>",
-        "#include <color_pars_vertex>\nattribute float instanceOpacity;\nvarying float vInstanceOpacity;")
-      .replace("#include <color_vertex>",
-        "#include <color_vertex>\nvInstanceOpacity = instanceOpacity;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <color_pars_fragment>",
-        "#include <color_pars_fragment>\nvarying float vInstanceOpacity;")
-      .replace("vec4 diffuseColor = vec4( diffuse, opacity );",
-        "vec4 diffuseColor = vec4( diffuse, vInstanceOpacity );");
-  };
 
-  const opacities = new Float32Array(count).fill(AMBIENT_OPACITY);
-  const opacityAttr = new THREE.InstancedBufferAttribute(opacities, 1);
-  geo.setAttribute("instanceOpacity", opacityAttr);
+  // Emissive tile for the active (hovered) tile
+  const activeMat = new THREE.MeshStandardMaterial({
+    color: 0x1a1a1a,
+    emissive: 0xff780a,
+    emissiveIntensity: 0.0,
+    metalness: 0.4,
+    roughness: 0.5,
+  });
 
-  const mesh = new THREE.InstancedMesh(geo, mat, count);
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  mesh.instanceColor = null; // suppress default; we use attribute
-  scene.add(mesh);
+  const count = COLS * ROWS;
+  const mesh = new THREE.InstancedMesh(tileGeo, tileMat, count);
+  mesh.receiveShadow = true;
+  mesh.castShadow = false;
+  mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
 
-  // ── Grid layout ───────────────────────────────────────────────────────────
+  // Store grid world positions for raycasting / distance calc
+  const posX = new Float32Array(count);
+  const posZ = new Float32Array(count);
+
   const dummy = new THREE.Object3D();
-  const baseX = -((TILE_COLS - 1) / 2) * tileW;
-  const baseZ = -((TILE_ROWS - 1) / 2) * tileH;
+  const offX = -((COLS - 1) / 2) * STEP;
+  const offZ = -((ROWS - 1) / 2) * STEP;
 
-  // Store world-space (x, z) for each tile for hover distance calc
-  const tileWorldX = new Float32Array(count);
-  const tileWorldZ = new Float32Array(count);
-  for (let r = 0; r < TILE_ROWS; r++) {
-    for (let c = 0; c < TILE_COLS; c++) {
-      const i = r * TILE_COLS + c;
-      tileWorldX[i] = baseX + c * tileW;
-      tileWorldZ[i] = baseZ + r * tileH;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const i = r * COLS + c;
+      const x = offX + c * STEP;
+      const z = offZ + r * STEP;
+      posX[i] = x;
+      posZ[i] = z;
+      dummy.position.set(x, 0, z);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
     }
   }
+  mesh.instanceMatrix.needsUpdate = true;
+  scene.add(mesh);
 
-  // ── Mouse tracking ────────────────────────────────────────────────────────
-  // Project mouse into the y=0 plane via raycasting
+  // Separate single-tile mesh for the glowing active tile (uses emissive mat)
+  const activeMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(TILE_SIZE, 0.1, TILE_SIZE),
+    activeMat,
+  );
+  activeMesh.position.set(0, 0.02, 0);
+  activeMesh.castShadow = false;
+  activeMesh.receiveShadow = false;
+  scene.add(activeMesh);
+
+  // ── Mouse → world position via ray-plane intersection ────────────────────
   const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2(999, 999); // off-screen initially
+  const pointer = new THREE.Vector2(0, 0);
   const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const hoverWorld = new THREE.Vector3(999, 0, 999);
+  const hitWorld = new THREE.Vector3(0, 0, 0);
+  let hovering = false;
+
+  function snapToNearest(wx, wz) {
+    // Find the tile closest to the world hit point
+    let best = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < count; i++) {
+      const dx = posX[i] - wx;
+      const dz = posZ[i] - wz;
+      const d = dx * dx + dz * dz;
+      if (d < bestDist) { bestDist = d; best = i; }
+    }
+    return best;
+  }
 
   function onMouseMove(e) {
     const rect = canvas.getBoundingClientRect();
     pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    hovering = true;
   }
-
   function onMouseLeave() {
-    pointer.set(999, 999);
-    hoverWorld.set(999, 0, 999);
+    hovering = false;
+    // Return glow to centre
+    hitWorld.set(0, 0, 0);
+    targetTile = snapToNearest(0, 0);
   }
 
   canvas.addEventListener("mousemove", onMouseMove, { passive: true });
   canvas.addEventListener("mouseleave", onMouseLeave, { passive: true });
+
+  // ── State ─────────────────────────────────────────────────────────────────
+  let targetTile = snapToNearest(0, 0);
+  let currentTile = targetTile;
+  // Smooth glow target position
+  const glowTarget = new THREE.Vector3(posX[targetTile], 0.5, posZ[targetTile]);
+  const glowCurrent = glowTarget.clone();
 
   // ── Resize ────────────────────────────────────────────────────────────────
   function resize() {
@@ -131,70 +155,52 @@ export function createTileScene(canvas) {
     }
   }
 
-  // ── Animation loop ────────────────────────────────────────────────────────
+  // ── Animation ─────────────────────────────────────────────────────────────
   let raf = null;
+  let time = 0;
 
-  function animate(time) {
+  // Idle: the glow drifts slowly around the centre when mouse is not on canvas
+  const idlePath = [
+    [0, 0], [2, 1], [1, 2], [-1, 2], [-2, 0], [-1, -2], [1, -2], [2, -1],
+  ].map(([c, r]) => {
+    const cx = Math.round(COLS / 2) + c;
+    const cr = Math.round(ROWS / 2) + r;
+    return cx * 1 + cr * COLS; // rough index; will be snapped
+  });
+  let idleIdx = 0;
+  let idleTimer = 0;
+  const IDLE_INTERVAL = 1800; // ms between hops
+
+  function animate(ts) {
     raf = requestAnimationFrame(animate);
     resize();
 
-    // Update hover world position
-    if (!reduced) {
-      raycaster.setFromCamera(pointer, camera);
-      raycaster.ray.intersectPlane(groundPlane, hoverWorld);
-      // Move the spotlight to follow the cursor
-      spotLight.position.set(hoverWorld.x, 6, hoverWorld.z + 2);
-    }
+    const dt = ts - time;
+    time = ts;
 
-    for (let r = 0; r < TILE_ROWS; r++) {
-      for (let c = 0; c < TILE_COLS; c++) {
-        const i = r * TILE_COLS + c;
-        const wx = tileWorldX[i];
-        const wz = tileWorldZ[i];
-
-        let y = 0;
-        let op = AMBIENT_OPACITY;
-
-        if (!reduced) {
-          // Background wave
-          const phase = (r * 1.1 + c * 0.7);
-          y = Math.sin(time * WAVE_SPEED + phase) * IDLE_AMPLITUDE;
-
-          // Hover push
-          const dx = wx - hoverWorld.x;
-          const dz = wz - hoverWorld.z;
-          const dist = Math.sqrt(dx * dx + dz * dz);
-          if (dist < HOVER_RADIUS) {
-            const t = 1 - dist / HOVER_RADIUS;
-            const smooth = t * t * (3 - 2 * t); // smoothstep
-            y += smooth * HOVER_LIFT;
-            op = AMBIENT_OPACITY + smooth * (HOVER_OPACITY - AMBIENT_OPACITY);
-
-            // Colour shift: orange → warm white
-            const cr = baseColor.r + smooth * (hoverColor.r - baseColor.r);
-            const cg = baseColor.g + smooth * (hoverColor.g - baseColor.g);
-            const cb = baseColor.b + smooth * (hoverColor.b - baseColor.b);
-            colors[i * 3] = cr;
-            colors[i * 3 + 1] = cg;
-            colors[i * 3 + 2] = cb;
-          } else {
-            colors[i * 3] = baseColor.r;
-            colors[i * 3 + 1] = baseColor.g;
-            colors[i * 3 + 2] = baseColor.b;
-          }
-        }
-
-        opacities[i] = op;
-
-        dummy.position.set(wx, y, wz);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
+    if (!hovering && !reduced) {
+      idleTimer += dt;
+      if (idleTimer > IDLE_INTERVAL) {
+        idleTimer = 0;
+        idleIdx = (idleIdx + 1) % idlePath.length;
+        targetTile = idlePath[idleIdx];
       }
+    } else if (hovering && !reduced) {
+      raycaster.setFromCamera(pointer, camera);
+      raycaster.ray.intersectPlane(groundPlane, hitWorld);
+      targetTile = snapToNearest(hitWorld.x, hitWorld.z);
     }
 
-    colorAttr.needsUpdate = true;
-    opacityAttr.needsUpdate = true;
-    mesh.instanceMatrix.needsUpdate = true;
+    // Smooth glow position toward target tile
+    glowTarget.set(posX[targetTile], 0.5, posZ[targetTile]);
+    glowCurrent.lerp(glowTarget, reduced ? 1 : 0.12);
+
+    // Active tile follows
+    activeMesh.position.set(glowCurrent.x, 0.03, glowCurrent.z);
+    activeMat.emissiveIntensity = 0.9 + 0.1 * Math.sin(ts * 0.003);
+
+    glow.position.copy(glowCurrent);
+    glow.intensity = 4 + 1.5 * Math.sin(ts * 0.0025);
 
     renderer.render(scene, camera);
   }
@@ -207,8 +213,10 @@ export function createTileScene(canvas) {
       cancelAnimationFrame(raf);
       canvas.removeEventListener("mousemove", onMouseMove);
       canvas.removeEventListener("mouseleave", onMouseLeave);
-      geo.dispose();
-      mat.dispose();
+      tileGeo.dispose();
+      tileMat.dispose();
+      activeMat.dispose();
+      activeMesh.geometry.dispose();
       renderer.dispose();
     },
   };
