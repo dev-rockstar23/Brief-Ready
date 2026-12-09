@@ -1,7 +1,7 @@
 import * as React from "react"
-import { useSize } from "../../hooks/use-size"
-import { cn } from "../../lib/utils"
-import { DEFAULT_TRANSFORM_WIDTH, getImagePreviewClassName } from "./image-helpers"
+import { useSize } from "@/hooks/use-size"
+import { cn } from "@/lib/utils"
+import { DEFAULT_TRANSFORM_WIDTH, getImagePreviewClassName } from "@/components/ui/image-helpers"
 
 export function useResponsiveImage({ parsed, fittingType, focalPoint, quality, className, onLoad, onSourceChange }, parentRef) {
   const wrapperRef = React.useRef(null)
@@ -13,6 +13,7 @@ export function useResponsiveImage({ parsed, fittingType, focalPoint, quality, c
   React.useEffect(() => setLoaded(false), [parsed.baseUrl])
   React.useEffect(() => {
     const wrapper = wrapperRef.current
+    if (!wrapper) return
     const replace = (event) => onSourceChange(
       event.detail.src, getImagePreviewClassName(className, wrapper.className, cn("inline-block relative", className))
     )
