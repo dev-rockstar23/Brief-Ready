@@ -9,7 +9,7 @@ const CATEGORIES = ["scope", "timeline", "budget", "audience", "technical", "con
 const ANALYSIS_SCHEMA = {
   type: "object",
   properties: {
-    summary: { type: "string", description: "Two neutral sentences describing what the client is asking for." },
+    summary: { type: "string" },
     requirements: {
       type: "array",
       items: {
@@ -71,7 +71,7 @@ const BRIEF_SCHEMA = {
 };
 
 const normalize = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
-const squash = (value) => normalize(value).toLowerCase().replace(/[’‘]/g, "'");
+const squash = (value) => normalize(value).toLowerCase().replace(/['']/g, "'");
 
 function verifyQuotes(message, quotes) {
   const haystack = squash(message);
@@ -79,6 +79,42 @@ function verifyQuotes(message, quotes) {
     .map((q) => normalize(q))
     .filter((q) => q.length >= 3 && q.length <= 400)
     .map((quote) => ({ quote, verified: haystack.includes(squash(quote)) }));
+}
+
+// Call OpenAI with a structured JSON response.
+// Reads OPENAI_API_KEY from env (set it in .env or as an environment variable).
+async function callOpenAI(prompt, schema) {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    throw new Error("OPENAI_API_KEY is not set. Add it to your .env file.");
+  }
+
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: "gpt-4o-mini",
+      response_format: {
+        type: "json_schema",
+        json_schema: { name: "response", strict: true, schema },
+      },
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0.3,
+    }),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`OpenAI error ${res.status}: ${text}`);
+  }
+
+  const json = await res.json();
+  const content = json.choices?.[0]?.message?.content;
+  if (!content) throw new Error("Empty response from OpenAI");
+  return typeof content === "string" ? JSON.parse(content) : content;
 }
 
 export const analyzeClientBrief = createServerFn({ method: "POST" })
@@ -89,7 +125,7 @@ export const analyzeClientBrief = createServerFn({ method: "POST" })
       projectType: z.enum(PROJECT_TYPE_VALUES),
     }),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data }) => {
     const label = projectTypeLabel(data.projectType);
     const prompt = `You are a senior digital agency project manager. You turn vague client messages into verified requirements.
 
@@ -119,12 +155,8 @@ Other fields:
 
 Never repeat the same requirement twice. Order requirements confirmed first, then unclear, then missing. Return JSON only.`;
 
-    const raw = await context.getBase44().asServiceRole.integrations.Core.InvokeLLM({
-      prompt,
-      response_json_schema: ANALYSIS_SCHEMA,
-    });
+    const parsed = await callOpenAI(prompt, ANALYSIS_SCHEMA);
 
-    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
     const seen = new Set();
     const requirements = (parsed.requirements ?? [])
       .slice(0, 14)
@@ -175,7 +207,7 @@ export const generateProjectBrief = createServerFn({ method: "POST" })
         .max(20),
     }),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data }) => {
     const label = projectTypeLabel(data.projectType);
     const list = data.requirements
       .map((r) => `- [${r.status}/${r.category}] ${r.title} — ${r.detail}`)
@@ -196,7 +228,7 @@ Write the brief from these requirements only. Do not invent facts the message do
 - "overview": 3 to 5 sentences in plain professional English describing the engagement.
 - "goals": 3 to 5 outcome statements.
 - "scope_in": 4 to 7 concrete items that are included.
-- "scope_out": 3 to 5 concrete items explicitly excluded (things clients commonly assume but that are not in scope here).
+- "scope_out": 3 to 5 concrete items explicitly excluded.
 - "timeline": a short paragraph. If no date is known write "No date agreed yet — needs to be confirmed before kickoff."
 - "budget": one short paragraph. If no budget is known write "Not discussed. Recommend agreeing a fixed fee before design starts."
 - "assumptions": 3 to 5 things that must be true for the estimate to hold.
@@ -206,14 +238,11 @@ Write the brief from these requirements only. Do not invent facts the message do
 
 Return JSON only.`;
 
-    const raw = await context.getBase44().asServiceRole.integrations.Core.InvokeLLM({
-      prompt,
-      response_json_schema: BRIEF_SCHEMA,
-    });
+    const parsed = await callOpenAI(prompt, BRIEF_SCHEMA);
 
-    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
     const clean = (v) => normalize(v).slice(0, 2000);
-    const cleanList = (v) => (Array.isArray(v) ? v : []).map((x) => normalize(x).slice(0, 400)).filter(Boolean).slice(0, 10);
+    const cleanList = (v) =>
+      (Array.isArray(v) ? v : []).map((x) => normalize(x).slice(0, 400)).filter(Boolean).slice(0, 10);
 
     return {
       brief: {

@@ -4,6 +4,7 @@ import { routeTree } from "./routeTree.gen";
 import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
 import { NotFound } from "@/components/NotFound";
 import { createQueryClient } from "@/lib/query-client";
+import "./index.css";
 
 export function getRouter() {
   const queryClient = createQueryClient();

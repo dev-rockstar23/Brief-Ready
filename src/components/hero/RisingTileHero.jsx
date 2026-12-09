@@ -20,12 +20,20 @@ export default function RisingTileHero() {
 
   return (
     <section className="rising-tile">
-      <canvas ref={canvasRef} className="gl" aria-hidden="true" />
+      {/* pointer-events-auto so mouse tracking works through the canvas */}
+      <canvas ref={canvasRef} className="gl" aria-hidden="true" style={{ pointerEvents: "auto" }} />
 
       <div className="hero">
         <div className="hero-block hero-top">
           <div>
-            <p className="eyebrow">BriefReady</p>
+            <p className="eyebrow" style={{
+              background: "linear-gradient(105deg, #ff780a 0%, #fff8f0 40%, #ff780a 100%)",
+              backgroundSize: "200% auto",
+              WebkitBackgroundClip: "text",
+              WebkitTextFillColor: "transparent",
+              backgroundClip: "text",
+              animation: "brand-sweep 2.8s linear infinite",
+            }}>BriefReady</p>
             <p className="tagline">Turn a vague client message into a verified scope.</p>
             <p className="status on">
               <span className="dot" />

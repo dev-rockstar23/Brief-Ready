@@ -1,7 +1,7 @@
-// Base44 managed file: Cloudflare Worker entry point. Keep as `main` in wrangler.jsonc.
-// Base44 replaces this with newer versions. Never edit, move or delete it.
-import { createServerEntry, createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
+import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
 
-const fetch = createStartHandler(defaultStreamHandler);
-
-export default createServerEntry({ fetch });
+// The TanStack Start dev-server plugin expects: export default { fetch(req) }
+// createStartHandler(defaultStreamHandler) returns a fetch function directly.
+export default {
+  fetch: createStartHandler(defaultStreamHandler),
+};
