@@ -11,9 +11,27 @@ export const Route = createRootRouteWithContext()({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "BriefReady" },
-      { name: "description", content: "Turn vague client messages into verified project scopes." },
+      { title: "Brief Ready — AI-Powered Project Brief Analysis & Risk Assessment" },
+      { name: "description", content: "Transform vague client messages into verified project scopes with AI-powered analysis. Get instant risk scores, requirements extraction, and actionable questions. Built for founders, agencies, and consultants who need clarity before the kickoff call." },
+      { name: "keywords", content: "project brief analysis, client requirements, scope verification, risk assessment, AI brief analyzer, project scoping tool, requirements extraction, stakeholder questions, project planning, brief validation, scope clarity, client communication" },
+      { name: "author", content: "Brief Ready" },
       { name: "theme-color", content: "#ff6b35" },
+      // Open Graph
+      { property: "og:title", content: "Brief Ready — AI-Powered Project Brief Analysis" },
+      { property: "og:description", content: "Turn vague client messages into verified project scopes. AI-powered analysis, risk scoring, and actionable questions." },
+      { property: "og:type", content: "website" },
+      { property: "og:image", content: "/og-image.png" },
+      { property: "og:site_name", content: "Brief Ready" },
+      // Twitter Card
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Brief Ready — AI-Powered Project Brief Analysis" },
+      { name: "twitter:description", content: "Transform vague client messages into verified project scopes with AI-powered analysis and risk assessment." },
+      { name: "twitter:image", content: "/og-image.png" },
+      { name: "twitter:creator", content: "@briefready" },
+      // Additional SEO
+      { name: "robots", content: "index, follow" },
+      { name: "language", content: "English" },
+      { name: "revisit-after", content: "7 days" },
     ],
     links: [
       { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16.png" },

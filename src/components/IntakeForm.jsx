@@ -65,7 +65,7 @@ export default function IntakeForm() {
   }
 
   return (
-    <section id="intake" className="mx-auto max-w-6xl scroll-mt-20 px-5 pt-20 pb-24 sm:pt-24">
+    <section id="intake-form" className="mx-auto max-w-6xl scroll-mt-20 px-5 pt-20 pb-24 sm:pt-24">
       <div className="grid gap-4 lg:grid-cols-[1.45fr_0.75fr]">
         <form
           onSubmit={onSubmit}
