@@ -25,12 +25,11 @@ function initials(user) {
 
 function LiquidNav({ pathname }) {
   const wrapRef = useRef(null);
-  const pillRef = useRef(null);           // the main sliding pill
-  const dropsRef = useRef([]);            // 3 satellite drop spans
+  const pillRef = useRef(null);
+  const dropsRef = useRef([]);
   const linkRefs = useRef({});
   const prevPathRef = useRef(null);
   const shimmerTimerRef = useRef(null);
-  const [shimmerActive, setShimmerActive] = useState(false);
 
   const setLinkRef = (to) => (el) => { linkRefs.current[to] = el; };
 
@@ -41,16 +40,6 @@ function LiquidNav({ pathname }) {
     const lr = link.getBoundingClientRect();
     const nr = wrap.getBoundingClientRect();
     return { left: lr.left - nr.left, top: lr.top - nr.top, width: lr.width, height: lr.height };
-  };
-
-  const setDrop = (el, x, y, w, h, opacity, transition) => {
-    if (!el) return;
-    el.style.transition = transition || "none";
-    el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
-    el.style.width = `${w}px`;
-    el.style.height = `${h}px`;
-    el.style.opacity = String(opacity);
   };
 
   useEffect(() => {
@@ -165,8 +154,14 @@ function LiquidNav({ pathname }) {
     // ── Phase 5 (620ms): orange+gold strip sweeps through active TEXT twice ──
     if (shimmerTimerRef.current) clearTimeout(shimmerTimerRef.current);
     shimmerTimerRef.current = setTimeout(() => {
-      setShimmerActive(true);
-      setTimeout(() => setShimmerActive(false), 900);
+      const activeLink = linkRefs.current[pathname];
+      if (!activeLink) return;
+      // Force restart: remove then re-add the class
+      activeLink.classList.remove("text-shimmer");
+      // Trigger reflow so the animation restarts cleanly
+      void activeLink.offsetWidth;
+      activeLink.classList.add("text-shimmer");
+      setTimeout(() => activeLink.classList.remove("text-shimmer"), 920);
     }, 580);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -197,7 +192,6 @@ function LiquidNav({ pathname }) {
             className={cn(
               "liquid-nav-link",
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-              active && shimmerActive ? "text-shimmer" : "",
             )}
           >
             {item.label}
