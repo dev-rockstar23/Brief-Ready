@@ -9,6 +9,7 @@ import "./SlideCommit.css";
  * - label: Text shown before slide (default: "Slide to open")
  * - doneLabel: Text shown after completion (default: "Opened")
  * - onCommit: Callback fired when slide completes
+ * - onReset: Callback fired when auto-reset completes (parent should set isActive=false)
  * - isActive: Whether this slide is currently active
  * - disabled: Disabled state
  * - className: Additional CSS classes
@@ -18,6 +19,7 @@ export default function SlideCommit({
   label = "Slide to open",
   doneLabel = "Opened",
   onCommit,
+  onReset,
   isActive = false,
   disabled = false,
   className = "",
@@ -26,96 +28,92 @@ export default function SlideCommit({
   const constraintsRef = useRef(null);
   const dragX = useMotionValue(0);
   const trackWidthRef = useRef(0);
-  const [localActive, setLocalActive] = useState(false);
+  // "done" drives both the CSS class and the locked state — always in sync with isActive
+  const [done, setDone] = useState(false);
   const autoResetTimerRef = useRef(null);
 
-  // Handle isActive prop changes
+  // ── measure track on mount so the initial snap works correctly ──────────────
   useEffect(() => {
-    if (isActive) {
-      setLocalActive(true);
-      if (trackWidthRef.current > 0) {
-        // Snap to end when activated
-        animate(dragX, trackWidthRef.current, {
-          type: "spring",
-          stiffness: 400,
-          damping: 30,
-        });
-      }
-    } else {
-      // Reset animation when deactivated
-      setLocalActive(false);
-      animate(dragX, 0, {
+    if (constraintsRef.current) {
+      trackWidthRef.current = constraintsRef.current.offsetWidth - 48; // 44px handle + 2px*2 padding
+    }
+  }, []);
+
+  // ── sync done state with isActive prop ─────────────────────────────────────
+  useEffect(() => {
+    if (isActive && !done) {
+      // Parent activated us programmatically — snap handle to end
+      setDone(true);
+      animate(dragX, trackWidthRef.current || 200, {
         type: "spring",
         stiffness: 400,
         damping: 30,
       });
     }
-  }, [isActive, dragX]);
 
-  // Auto-reset after delay when locally activated
-  useEffect(() => {
-    if (localActive && isActive && autoResetDelay > 0) {
-      // Clear any existing timer
-      if (autoResetTimerRef.current) {
-        clearTimeout(autoResetTimerRef.current);
-      }
-      
-      // Set new timer for auto-reset
-      autoResetTimerRef.current = setTimeout(() => {
-        setLocalActive(false);
-        // The component that controls isActive will reset it
-      }, autoResetDelay);
+    if (!isActive && done) {
+      // Parent reset us — animate handle back, then clear done state
+      animate(dragX, 0, {
+        type: "spring",
+        stiffness: 300,
+        damping: 28,
+      }).then(() => setDone(false));
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isActive]);
 
-    return () => {
-      if (autoResetTimerRef.current) {
-        clearTimeout(autoResetTimerRef.current);
-      }
-    };
-  }, [localActive, isActive, autoResetDelay]);
+  // ── auto-reset after delay ──────────────────────────────────────────────────
+  useEffect(() => {
+    if (!done || autoResetDelay <= 0) return;
 
+    autoResetTimerRef.current = setTimeout(() => {
+      // 1. Animate handle back first
+      animate(dragX, 0, {
+        type: "spring",
+        stiffness: 300,
+        damping: 28,
+      }).then(() => {
+        // 2. Clear done class only after handle is back
+        setDone(false);
+        // 3. Tell parent so it can set isActive=false without triggering a re-animate
+        onReset?.();
+      });
+    }, autoResetDelay);
+
+    return () => clearTimeout(autoResetTimerRef.current);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
+
+  // ── drag handlers ───────────────────────────────────────────────────────────
   const handleDragStart = () => {
     if (constraintsRef.current) {
-      const width = constraintsRef.current.offsetWidth;
-      trackWidthRef.current = width - 44; // 44px is handle width (medium size)
+      trackWidthRef.current = constraintsRef.current.offsetWidth - 48;
     }
   };
 
   const handleDragEnd = () => {
     const current = dragX.get();
-    const threshold = trackWidthRef.current * 0.75; // 75% threshold
+    const max = trackWidthRef.current;
+    const threshold = max * 0.75;
 
-    if (current >= threshold && !isActive) {
-      // Complete the action
-      animate(dragX, trackWidthRef.current, {
-        type: "spring",
-        stiffness: 400,
-        damping: 30,
-      });
-      if (onCommit) {
-        setTimeout(() => onCommit(), 200);
-      }
-    } else if (!isActive) {
-      // Reset
-      animate(dragX, 0, {
-        type: "spring",
-        stiffness: 400,
-        damping: 30,
-      });
+    if (current >= threshold) {
+      animate(dragX, max, { type: "spring", stiffness: 400, damping: 30 });
+      setDone(true);
+      setTimeout(() => onCommit?.(), 200);
+    } else {
+      animate(dragX, 0, { type: "spring", stiffness: 400, damping: 30 });
     }
   };
 
   const progress = useTransform(dragX, [0, trackWidthRef.current || 100], [0, 1]);
-  const opacity = useTransform(progress, [0, 0.5, 1], [1, 0.5, 0]);
+  const labelOpacity = useTransform(progress, [0, 0.45], [1, 0]);
   const doneOpacity = useTransform(progress, [0.7, 1], [0, 1]);
 
   return (
-    <div
-      className={`slide-commit ${isActive ? "done" : ""} ${disabled ? "disabled" : ""} ${className}`}
-    >
+    <div className={`slide-commit ${done ? "done" : ""} ${disabled ? "disabled" : ""} ${className}`}>
       <div ref={constraintsRef} className="slide-commit-track">
-        {/* Label */}
-        <motion.div className="slide-commit-label" style={{ opacity }}>
+        {/* Idle label */}
+        <motion.div className="slide-commit-label" style={{ opacity: labelOpacity }}>
           {label}
         </motion.div>
 
@@ -125,10 +123,10 @@ export default function SlideCommit({
           {doneLabel}
         </motion.div>
 
-        {/* Draggable handle - always visible */}
+        {/* Draggable handle */}
         <motion.div
           className="slide-commit-handle"
-          drag={disabled || isActive ? false : "x"}
+          drag={disabled || done ? false : "x"}
           dragConstraints={constraintsRef}
           dragElastic={0}
           dragMomentum={false}

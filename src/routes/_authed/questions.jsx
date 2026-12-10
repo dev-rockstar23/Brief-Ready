@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
@@ -32,7 +32,6 @@ export const Route = createFileRoute("/_authed/questions")({
 function QuestionsPage() {
   const [activeType, setActiveType] = useState("website");
   const [search, setSearch] = useState("");
-  const autoResetTimerRef = useRef(null);
 
   const all = QUESTION_LIBRARY[activeType] ?? [];
 
@@ -58,31 +57,15 @@ function QuestionsPage() {
   }
 
   function handleSlideCommit(projectTypeValue) {
-    // Clear any existing auto-reset timer
-    if (autoResetTimerRef.current) {
-      clearTimeout(autoResetTimerRef.current);
-    }
-
     setActiveType(projectTypeValue);
-    setSearch(""); // Clear search when switching types
-
-    // Auto-reset after 4 seconds
-    autoResetTimerRef.current = setTimeout(() => {
-      setActiveType(null); // Reset to show all sliders inactive
-      setTimeout(() => {
-        setActiveType(projectTypeValue); // Reactivate the same type
-      }, 50);
-    }, 4000);
+    setSearch("");
   }
 
-  // Cleanup timer on unmount
-  useEffect(() => {
-    return () => {
-      if (autoResetTimerRef.current) {
-        clearTimeout(autoResetTimerRef.current);
-      }
-    };
-  }, []);
+  function handleSlideReset(projectTypeValue) {
+    // Called by SlideCommit after it finishes animating back — only reset if
+    // this slider is still the active one (user hasn't switched in the meantime)
+    setActiveType((current) => (current === projectTypeValue ? null : current));
+  }
 
   return (
     <AppShell
@@ -108,6 +91,7 @@ function QuestionsPage() {
               doneLabel="Opened"
               isActive={activeType === projectType.value}
               onCommit={() => handleSlideCommit(projectType.value)}
+              onReset={() => handleSlideReset(projectType.value)}
             />
           ))}
         </div>
