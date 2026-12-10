@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AuroraBackground from "@/components/glass/AuroraBackground";
 import { CommandPalette } from "@/components/ui/CommandPalette";
 import { useAuth } from "@/lib/AuthContext";
@@ -15,8 +15,125 @@ const NAV = [
 function initials(user) {
   const source = String(user?.full_name || user?.email || "").trim();
   if (!source) return "·";
-  const parts = source.split(/\s+/).slice(0, 2);
-  return parts.map((part) => part[0].toUpperCase()).join("");
+  return source.split(/\s+/).slice(0, 2).map((p) => p[0].toUpperCase()).join("");
+}
+
+// ── LiquidNav ────────────────────────────────────────────────────────────────
+// A single blob that physically morphs:
+//   pill shape → collapses into a circle → travels → expands back into pill
+// Rendered as a position:absolute element inside the nav container.
+
+function LiquidNav({ pathname }) {
+  const navRef = useRef(null);
+  const blobRef = useRef(null);
+  const linkRefs = useRef({});
+  const prevPathRef = useRef(null);
+
+  // Register each link ref
+  const setLinkRef = (to) => (el) => { linkRefs.current[to] = el; };
+
+  // Measure a nav link's rect relative to the nav container
+  const getRect = (to) => {
+    const link = linkRefs.current[to];
+    const nav = navRef.current;
+    if (!link || !nav) return null;
+    const lr = link.getBoundingClientRect();
+    const nr = nav.getBoundingClientRect();
+    return { left: lr.left - nr.left, width: lr.width, height: lr.height, top: lr.top - nr.top };
+  };
+
+  // Apply geometry to blob directly (no transition — we drive it in JS)
+  const applyBlob = (left, top, width, height, borderRadius) => {
+    const b = blobRef.current;
+    if (!b) return;
+    b.style.left = `${left}px`;
+    b.style.top = `${top}px`;
+    b.style.width = `${width}px`;
+    b.style.height = `${height}px`;
+    b.style.borderRadius = borderRadius;
+  };
+
+  useEffect(() => {
+    const blob = blobRef.current;
+    if (!blob) return;
+
+    const activeRect = getRect(pathname);
+    if (!activeRect) return;
+
+    const prev = prevPathRef.current;
+    prevPathRef.current = pathname;
+
+    // First render — snap into place with no animation
+    if (!prev || prev === pathname) {
+      blob.style.transition = "none";
+      applyBlob(
+        activeRect.left, activeRect.top,
+        activeRect.width, activeRect.height,
+        "999px"
+      );
+      blob.style.opacity = "1";
+      return;
+    }
+
+    const fromRect = getRect(prev) || activeRect;
+    const h = activeRect.height;
+
+    // ── Phase 1: collapse current pill → small circle (110ms) ──────────────
+    blob.style.transition = "left 0.11s ease-in, top 0.11s ease-in, width 0.11s ease-in, height 0.11s ease-in, border-radius 0.11s ease-in";
+    const collapseX = fromRect.left + fromRect.width / 2 - h / 2;
+    applyBlob(collapseX, fromRect.top, h, h, "50%");
+
+    // ── Phase 2: travel to target as a circle (280ms spring) ───────────────
+    const travelDelay = 120;
+    const targetX = activeRect.left + activeRect.width / 2 - h / 2;
+    setTimeout(() => {
+      blob.style.transition = "left 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.28s cubic-bezier(0.34, 1.56, 0.64, 1)";
+      blob.style.left = `${targetX}px`;
+      blob.style.top = `${activeRect.top}px`;
+    }, travelDelay);
+
+    // ── Phase 3: expand back into pill shape (160ms) ────────────────────────
+    const expandDelay = travelDelay + 260;
+    setTimeout(() => {
+      blob.style.transition = "left 0.16s ease-out, width 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-radius 0.18s ease-out";
+      blob.style.left = `${activeRect.left}px`;
+      blob.style.width = `${activeRect.width}px`;
+      blob.style.borderRadius = "999px";
+    }, expandDelay);
+
+    // ── Phase 4: orange→gold shimmer flash ─────────────────────────────────
+    setTimeout(() => {
+      blob.classList.add("blob-flash");
+      setTimeout(() => blob.classList.remove("blob-flash"), 500);
+    }, expandDelay + 100);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+
+  return (
+    <div ref={navRef} className="liquid-nav-wrap">
+      {/* The morphing blob */}
+      <span ref={blobRef} className="liquid-blob" aria-hidden="true" />
+
+      {/* Nav links — text sits above the blob via z-index */}
+      {NAV.map((item) => {
+        const active = pathname === item.to;
+        return (
+          <Link
+            key={item.to}
+            to={item.to}
+            ref={setLinkRef(item.to)}
+            className={cn(
+              "liquid-nav-link",
+              active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
+    </div>
+  );
 }
 
 export default function AppShell({ eyebrow, title, description, actions, children }) {
@@ -37,72 +154,28 @@ export default function AppShell({ eyebrow, title, description, actions, childre
   };
 
   useEffect(() => {
-    // Global keyboard shortcuts
     function handleKeyDown(e) {
-      // Ignore if user is typing in an input
       const target = e.target;
-      const isTyping = target instanceof HTMLInputElement || 
-                      target instanceof HTMLTextAreaElement || 
+      const isTyping = target instanceof HTMLInputElement ||
+                      target instanceof HTMLTextAreaElement ||
                       target.isContentEditable;
 
-      // Cmd/Ctrl+K - Command palette
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
         setCommandPaletteOpen((open) => !open);
         return;
       }
-
-      // Don't intercept other shortcuts when typing
       if (isTyping && e.key !== "Escape") return;
-
-      // Cmd/Ctrl+N - New brief
-      if ((e.metaKey || e.ctrlKey) && e.key === "n") {
-        e.preventDefault();
-        window.location.href = "/";
-        return;
-      }
-
-      // Cmd/Ctrl+D - Dashboard
-      if ((e.metaKey || e.ctrlKey) && e.key === "d") {
-        e.preventDefault();
-        window.location.href = "/dashboard";
-        return;
-      }
-
-      // Cmd/Ctrl+Q - Questions
-      if ((e.metaKey || e.ctrlKey) && e.key === "q") {
-        e.preventDefault();
-        window.location.href = "/questions";
-        return;
-      }
-
-      // / - Open command palette (search)
-      if (e.key === "/" && !isTyping) {
-        e.preventDefault();
-        setCommandPaletteOpen(true);
-        return;
-      }
-
-      // Esc - Close modals/drawers
+      if ((e.metaKey || e.ctrlKey) && e.key === "n") { e.preventDefault(); window.location.href = "/"; return; }
+      if ((e.metaKey || e.ctrlKey) && e.key === "d") { e.preventDefault(); window.location.href = "/dashboard"; return; }
+      if ((e.metaKey || e.ctrlKey) && e.key === "q") { e.preventDefault(); window.location.href = "/questions"; return; }
+      if (e.key === "/" && !isTyping) { e.preventDefault(); setCommandPaletteOpen(true); return; }
       if (e.key === "Escape") {
-        const escEvent = new KeyboardEvent("keydown", {
-          key: "Escape",
-          code: "Escape",
-          keyCode: 27,
-          which: 27,
-          bubbles: true,
-          cancelable: true,
-        });
-        document.dispatchEvent(escEvent);
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, which: 27, bubbles: true, cancelable: true }));
       }
     }
-
     window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("keyboard:escape", () => handleKeyDown({ key: "Escape" }));
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("keyboard:escape", () => handleKeyDown({ key: "Escape" }));
-    };
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
   return (
@@ -110,9 +183,8 @@ export default function AppShell({ eyebrow, title, description, actions, childre
       <AuroraBackground />
       <CommandPalette open={commandPaletteOpen} setOpen={setCommandPaletteOpen} />
 
-      {/* ── AppShell styles: logo + liquid nav transition ── */}
       <style>{`
-        /* ── Pricedown wordmark sweep (same as SiteHeader) ── */
+        /* ── Pricedown wordmark (same as SiteHeader) ── */
         @keyframes app-brand-sweep {
           0%   { background-position: -200% center; }
           100% { background-position: 200% center;  }
@@ -141,81 +213,75 @@ export default function AppShell({ eyebrow, title, description, actions, childre
         .app-logo-grid:hover .app-logo-block--bl { transform: translate(-3px,  3px); background-color: rgba(255,255,255,0.75); }
         .app-logo-grid:hover .app-logo-block--br { transform: translate( 3px,  3px); background-color: #ff780a; }
 
-        /* ── Liquid nav pill transition ── */
-        /* When the active nav link is activated it fires a liquid ripple:
-           an orange→gold gradient strip sweeps left-to-right twice, like
-           liquid pouring from one container into the next, then fades out. */
-        @keyframes nav-liquid-pour {
-          0%   { transform: translateX(-110%) skewX(-12deg); opacity: 0; }
-          10%  { opacity: 1; }
-          45%  { transform: translateX(110%) skewX(-12deg); opacity: 0.9; }
-          55%  { transform: translateX(-110%) skewX(-12deg); opacity: 0.8; }
-          90%  { transform: translateX(110%) skewX(-12deg); opacity: 0.6; }
-          100% { transform: translateX(200%) skewX(-12deg); opacity: 0; }
-        }
-        .nav-liquid-link {
+        /* ── Liquid nav ── */
+        .liquid-nav-wrap {
           position: relative;
-          overflow: hidden;
+          display: flex;
+          align-items: center;
+          gap: 2px;
+          min-width: 0;
+          overflow-x: auto;
         }
-        .nav-liquid-active::before {
-          content: "";
+
+        /* The single morphing blob */
+        .liquid-blob {
           position: absolute;
-          inset: 0;
-          background: linear-gradient(
-            90deg,
-            transparent 0%,
-            rgba(255, 120, 10, 0.55) 20%,
-            rgba(255, 200, 50, 0.7) 50%,
-            rgba(255, 120, 10, 0.55) 80%,
-            transparent 100%
-          );
-          border-radius: inherit;
-          animation: nav-liquid-pour 0.9s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+          top: 0;
+          left: 0;
           pointer-events: none;
-          z-index: 1;
+          z-index: 0;
+          border-radius: 999px;
+          opacity: 0;
+          background: linear-gradient(
+            105deg,
+            rgba(255, 107, 53, 0.22) 0%,
+            rgba(255, 160, 50, 0.32) 50%,
+            rgba(255, 107, 53, 0.22) 100%
+          );
+          box-shadow:
+            inset 0 1px 0 rgba(255, 180, 80, 0.3),
+            0 0 10px rgba(255, 120, 10, 0.18);
         }
-        .nav-liquid-link span,
-        .nav-liquid-link {
+
+        /* Orange→gold flash when blob lands on new pill */
+        @keyframes blob-flash-anim {
+          0%   { background: linear-gradient(105deg, rgba(255,107,53,0.22) 0%, rgba(255,160,50,0.32) 50%, rgba(255,107,53,0.22) 100%); box-shadow: inset 0 1px 0 rgba(255,180,80,0.3), 0 0 10px rgba(255,120,10,0.18); }
+          35%  { background: linear-gradient(105deg, rgba(255,140,30,0.55) 0%, rgba(255,210,80,0.7) 50%, rgba(255,140,30,0.55) 100%); box-shadow: inset 0 1px 0 rgba(255,220,100,0.6), 0 0 24px rgba(255,160,30,0.5), 0 0 48px rgba(255,100,10,0.2); }
+          100% { background: linear-gradient(105deg, rgba(255,107,53,0.22) 0%, rgba(255,160,50,0.32) 50%, rgba(255,107,53,0.22) 100%); box-shadow: inset 0 1px 0 rgba(255,180,80,0.3), 0 0 10px rgba(255,120,10,0.18); }
+        }
+        .liquid-blob.blob-flash {
+          animation: blob-flash-anim 0.5s ease forwards;
+        }
+
+        /* Nav link text above the blob */
+        .liquid-nav-link {
           position: relative;
-          z-index: 2;
+          z-index: 10;
+          white-space: nowrap;
+          border-radius: 999px;
+          padding: 8px 10px;
+          font-size: 12.5px;
+          transition: color 0.2s ease;
+          text-decoration: none;
         }
       `}</style>
 
       <header className="glass-nav sticky top-0 z-40">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-5">
+
           <Link to="/" className="group flex shrink-0 items-center gap-2.5">
-            {/* 4-block animated logo — matches SiteHeader */}
             <span className="app-logo-grid relative grid h-7 w-7 grid-cols-2 gap-[3px]" aria-hidden="true">
               <span className="app-logo-block app-logo-block--tl rounded-[3px] bg-primary/70" />
               <span className="app-logo-block app-logo-block--tr rounded-[3px] bg-white/30" />
               <span className="app-logo-block app-logo-block--bl rounded-[3px] bg-white/30" />
               <span className="app-logo-block app-logo-block--br rounded-[3px] bg-primary" />
             </span>
-            {/* Pricedown animated wordmark — matches SiteHeader */}
             <span className="app-wordmark-gradient font-pricedown text-[18px] font-black tracking-tight">
               Brief Ready
             </span>
           </Link>
 
-          <nav className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
-            {NAV.map((item) => {
-              const active = pathname === item.to;
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={cn(
-                    "nav-liquid-link whitespace-nowrap rounded-full px-2.5 py-2 text-[12.5px] transition-colors",
-                    active
-                      ? "nav-liquid-active bg-white/[0.09] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
+          <LiquidNav pathname={pathname} />
 
           <div className="flex shrink-0 items-center gap-2">
             <button
@@ -243,6 +309,7 @@ export default function AppShell({ eyebrow, title, description, actions, childre
               </button>
             )}
           </div>
+
         </div>
       </header>
 
@@ -261,7 +328,6 @@ export default function AppShell({ eyebrow, title, description, actions, childre
           </div>
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
-
         <main>{children}</main>
       </div>
     </div>
