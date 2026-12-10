@@ -15,7 +15,7 @@ const STATUS_OPTIONS = [
   { value: "archived", label: "Archived" },
 ];
 
-export default function BriefRow({ brief, onUpdate }) {
+export default function BriefRow({ brief, onUpdate, index = 0 }) {
   const [open, setOpen] = useState(false);
   const [currentStatus, setCurrentStatus] = useState(briefStatus(brief));
   const meta = BRIEF_STATUS[currentStatus];
@@ -41,7 +41,8 @@ export default function BriefRow({ brief, onUpdate }) {
     <Link
       to="/briefs/$briefId"
       params={{ briefId: brief.id }}
-      className="glass glass-hover group flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl p-4"
+      className="glass glass-hover group flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl p-4 animate-fade-up"
+      style={{ animationDelay: `${index * 50}ms` }}
     >
       <div className="min-w-0 flex-1 basis-56">
         <div className="flex items-baseline gap-2">

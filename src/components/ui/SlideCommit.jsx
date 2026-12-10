@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useTransform, animate } from "motion/react";
 import { CheckCircle } from "lucide-react";
 import "./SlideCommit.css";
@@ -12,6 +12,7 @@ import "./SlideCommit.css";
  * - isActive: Whether this slide is currently active
  * - disabled: Disabled state
  * - className: Additional CSS classes
+ * - autoResetDelay: Time in ms before auto-reset (default: 4000)
  */
 export default function SlideCommit({
   label = "Slide to open",
@@ -20,29 +21,58 @@ export default function SlideCommit({
   isActive = false,
   disabled = false,
   className = "",
+  autoResetDelay = 4000,
 }) {
   const constraintsRef = useRef(null);
   const dragX = useMotionValue(0);
   const trackWidthRef = useRef(0);
+  const [localActive, setLocalActive] = useState(false);
+  const autoResetTimerRef = useRef(null);
 
-  // Reset when isActive changes from true to false
+  // Handle isActive prop changes
   useEffect(() => {
-    if (!isActive) {
+    if (isActive) {
+      setLocalActive(true);
+      if (trackWidthRef.current > 0) {
+        // Snap to end when activated
+        animate(dragX, trackWidthRef.current, {
+          type: "spring",
+          stiffness: 400,
+          damping: 30,
+        });
+      }
+    } else {
+      // Reset animation when deactivated
+      setLocalActive(false);
       animate(dragX, 0, {
         type: "spring",
         stiffness: 400,
         damping: 30,
       });
-    } else if (isActive && trackWidthRef.current > 0) {
-      // Snap to end when activated externally
-      animate(dragX, trackWidthRef.current, {
-        type: "spring",
-        stiffness: 400,
-        damping: 30,
-        duration: 0.3,
-      });
     }
   }, [isActive, dragX]);
+
+  // Auto-reset after delay when locally activated
+  useEffect(() => {
+    if (localActive && isActive && autoResetDelay > 0) {
+      // Clear any existing timer
+      if (autoResetTimerRef.current) {
+        clearTimeout(autoResetTimerRef.current);
+      }
+      
+      // Set new timer for auto-reset
+      autoResetTimerRef.current = setTimeout(() => {
+        setLocalActive(false);
+        // The component that controls isActive will reset it
+      }, autoResetDelay);
+    }
+
+    return () => {
+      if (autoResetTimerRef.current) {
+        clearTimeout(autoResetTimerRef.current);
+      }
+    };
+  }, [localActive, isActive, autoResetDelay]);
 
   const handleDragStart = () => {
     if (constraintsRef.current) {

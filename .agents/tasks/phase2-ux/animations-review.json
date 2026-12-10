@@ -1,0 +1,24 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "src/components/dashboard/BriefRow.jsx",
+      "line": 18,
+      "issue": "BriefRow does not accept or use index prop for animation delay",
+      "evidence": "Component signature is `function BriefRow({ brief, onUpdate })` but dashboard.jsx:111 passes `index={index}`. The Link element lacks `animate-fade-up` class and animation delay style.",
+      "consequence": "All brief cards animate simultaneously instead of staggering with 50ms increments. User-visible: dashboard brief list entrance animation does not match the approved staggered pattern.",
+      "correction": "Add `index = 0` to props destructuring. Apply `animate-fade-up` class and `style={{ animationDelay: `${index * 50}ms` }}` to the Link element at line 44."
+    },
+    {
+      "severity": "blocker",
+      "file": "src/routes/_authed/questions.jsx",
+      "line": 143,
+      "issue": "QuestionCard never receives index prop from parent map",
+      "evidence": "questions.jsx:143 renders `<QuestionCard key={item.text} item={item} />` without passing index. QuestionCard.jsx:20 has animation code `animationDelay: `${index * 50}ms`` but receives default index=0 for every card.",
+      "consequence": "All question cards in every group animate simultaneously. User-visible: questions library cards lack the approved 50ms staggered entrance.",
+      "correction": "Change line 143 from `group.items.map((item) =>` to `group.items.map((item, index) =>` and pass `index={index}` to QuestionCard."
+    }
+  ],
+  "reviewDoc": "d:\\Discord Projects\\Hackathon\\CodeWithPune\\briefready2\\.agents\\tasks\\phase2-ux\\animations-review.md"
+}

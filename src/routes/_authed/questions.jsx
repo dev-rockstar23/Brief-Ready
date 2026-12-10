@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
@@ -32,6 +32,7 @@ export const Route = createFileRoute("/_authed/questions")({
 function QuestionsPage() {
   const [activeType, setActiveType] = useState("website");
   const [search, setSearch] = useState("");
+  const autoResetTimerRef = useRef(null);
 
   const all = QUESTION_LIBRARY[activeType] ?? [];
 
@@ -57,9 +58,31 @@ function QuestionsPage() {
   }
 
   function handleSlideCommit(projectTypeValue) {
+    // Clear any existing auto-reset timer
+    if (autoResetTimerRef.current) {
+      clearTimeout(autoResetTimerRef.current);
+    }
+
     setActiveType(projectTypeValue);
     setSearch(""); // Clear search when switching types
+
+    // Auto-reset after 4 seconds
+    autoResetTimerRef.current = setTimeout(() => {
+      setActiveType(null); // Reset to show all sliders inactive
+      setTimeout(() => {
+        setActiveType(projectTypeValue); // Reactivate the same type
+      }, 50);
+    }, 4000);
   }
+
+  // Cleanup timer on unmount
+  useEffect(() => {
+    return () => {
+      if (autoResetTimerRef.current) {
+        clearTimeout(autoResetTimerRef.current);
+      }
+    };
+  }, []);
 
   return (
     <AppShell
@@ -116,8 +139,8 @@ function QuestionsPage() {
                 <span className="font-mono text-[10px] text-white/25">{group.items.length}</span>
               </div>
               <div className="mt-2.5 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-                {group.items.map((item) => (
-                  <QuestionCard key={item.text} item={item} />
+                {group.items.map((item, index) => (
+                  <QuestionCard key={item.text} item={item} index={index} />
                 ))}
               </div>
             </section>
