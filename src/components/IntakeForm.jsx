@@ -129,6 +129,14 @@ export default function IntakeForm() {
               type="submit"
               disabled={loading}
               size="lg"
+              radius={24}
+              tint="#ff6b35"
+              tintOpacity={0.08}
+              textColor="#ffffff"
+              lineColor="#ff9166"
+              baseColor="#d94d1a"
+              intensity={1.2}
+              idleIntensity={0.4}
               className="font-heading text-[14.5px] font-semibold"
             >
               {loading ? (

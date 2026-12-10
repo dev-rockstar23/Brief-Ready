@@ -75,6 +75,14 @@ function DashboardPage() {
         <Link to="/">
           <SpecularButton
             size="lg"
+            radius={24}
+            tint="#ff6b35"
+            tintOpacity={0.08}
+            textColor="#ffffff"
+            lineColor="#ff9166"
+            baseColor="#d94d1a"
+            intensity={1.2}
+            idleIntensity={0.4}
             className="font-heading text-[13px] font-semibold"
           >
             <Plus className="h-3.5 w-3.5" />
