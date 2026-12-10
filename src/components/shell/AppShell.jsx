@@ -45,10 +45,16 @@ function LiquidNav({ pathname }) {
   const fireStrip = useCallback(() => {
     const strip = stripRef.current;
     if (!strip) return;
-    // Reset by removing animation, forcing reflow, then re-adding
+    // Reset animations
     strip.style.animation = "none";
     void strip.offsetWidth; // reflow
-    strip.style.animation = "pill-strip-run 1.6s ease forwards";
+    // Apply both: fade the strip in/out + slide the pseudo-elements
+    strip.style.animation = "strip-fade-in 1.4s ease forwards";
+    // Also force pseudo-element animation by toggling a class
+    strip.classList.remove("strip-running");
+    void strip.offsetWidth;
+    strip.classList.add("strip-running");
+    setTimeout(() => strip.classList.remove("strip-running"), 1500);
   }, []);
 
   useEffect(() => {
@@ -304,40 +310,51 @@ export default function AppShell({ eyebrow, title, description, actions, childre
         }
 
         /* ── Strip overlay INSIDE the pill ─────────────────────────────────
-           Two distinct bands: gold (#ffd060) then orange (#ff7a1a), separated
-           by a gap. They sweep left-to-right once across the pill width.
-           Triggered by setting animation property directly (no class needed). */
+           1 gold bar + 1 orange bar separated by a gap, translate across once */
         .liquid-pill-strip {
           position: absolute;
           inset: 0;
           pointer-events: none;
           border-radius: inherit;
-          /* Start off-screen to the left */
-          background: linear-gradient(
-            90deg,
-            transparent       0%,
-            transparent       8%,
-            #ffd060           12%,   /* gold strip — 4% wide */
-            #ffd060           16%,
-            transparent       19%,   /* gap between strips */
-            transparent       23%,
-            #ff7a1a           27%,   /* orange strip — 4% wide */
-            #ff7a1a           31%,
-            transparent       34%,
-            transparent       100%
-          );
-          background-size: 300% 100%;
-          background-position: 200% 0;    /* starts hidden right */
+          overflow: hidden;
           opacity: 0;
         }
+        /* The two bars sit inside the strip as ::before and ::after */
+        .liquid-pill-strip::before,
+        .liquid-pill-strip::after {
+          content: "";
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          width: 18%;
+          transform: translateX(-400%);
+        }
+        .liquid-pill-strip::before {
+          background: #ffd060;   /* gold */
+          left: 8%;
+        }
+        .liquid-pill-strip::after {
+          background: #ff7a1a;   /* orange */
+          left: 36%;
+        }
 
-        /* When fired: sweep left → right once, then fade */
-        @keyframes pill-strip-run {
-          0%   { background-position: 200% 0;  opacity: 0; }
-          6%   { opacity: 0.9; }
-          55%  { background-position: -60% 0;  opacity: 0.9; }
-          80%  { background-position: -100% 0; opacity: 0.6; }
-          100% { background-position: -120% 0; opacity: 0; }
+        @keyframes strip-slide {
+          0%   { transform: translateX(-400%); }
+          100% { transform: translateX(600%);  }
+        }
+        @keyframes strip-fade-in {
+          0%   { opacity: 0; }
+          10%  { opacity: 0.85; }
+          80%  { opacity: 0.85; }
+          100% { opacity: 0; }
+        }
+        /* Class toggled on strip to run bars across */
+        .liquid-pill-strip.strip-running::before,
+        .liquid-pill-strip.strip-running::after {
+          animation: strip-slide 1.2s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+        }
+        .liquid-pill-strip.strip-running::after {
+          animation-delay: 0.12s;
         }
 
         /* Satellite drops */

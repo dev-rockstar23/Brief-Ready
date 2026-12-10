@@ -4,6 +4,7 @@ import { AuthProvider } from "@/lib/AuthContext";
 import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
 import { NotFound } from "@/components/NotFound";
 import PageTransition from "@/components/PageTransition";
+import TargetCursor from "@/components/ui/TargetCursor";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 
 export const Route = createRootRouteWithContext()({
@@ -65,6 +66,18 @@ function RootComponent() {
         <Outlet />
         <PageTransition />
       </AuthProvider>
+      {/* Custom cursor — orange brackets, white dot, works on all pages */}
+      <TargetCursor
+        spinDuration={2}
+        hideDefaultCursor
+        parallaxOn
+        cursorColor="#ff6b35"
+        dotSize={4}
+        size={36}
+        cornerSize={12}
+        thickness={2.5}
+        blendMode="normal"
+      />
     </RootDocument>
   );
 }
