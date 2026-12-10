@@ -1,7 +1,8 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import AuroraBackground from "@/components/glass/AuroraBackground";
+import { CommandPalette } from "@/components/ui/CommandPalette";
 import { useAuth } from "@/lib/AuthContext";
 import { isAdmin } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -25,29 +26,43 @@ export default function AppShell({ eyebrow, title, description, actions, childre
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { user, logout } = useAuth();
   const items = isAdmin(user) ? [...NAV, ADMIN_NAV] : NAV;
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 
   useEffect(() => {
-    // Listen for Esc keyboard shortcut to close modals/drawers
-    function handleEscape() {
-      // Dispatch native Escape key event for Radix UI components to handle
-      const escEvent = new KeyboardEvent("keydown", {
-        key: "Escape",
-        code: "Escape",
-        keyCode: 27,
-        which: 27,
-        bubbles: true,
-        cancelable: true,
-      });
-      document.dispatchEvent(escEvent);
+    // Global keyboard shortcuts
+    function handleKeyDown(e) {
+      // Cmd/Ctrl+K - Command palette
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        setCommandPaletteOpen((open) => !open);
+      }
+
+      // Esc - Close modals/drawers
+      if (e.key === "Escape") {
+        const escEvent = new KeyboardEvent("keydown", {
+          key: "Escape",
+          code: "Escape",
+          keyCode: 27,
+          which: 27,
+          bubbles: true,
+          cancelable: true,
+        });
+        document.dispatchEvent(escEvent);
+      }
     }
 
-    window.addEventListener("keyboard:escape", handleEscape);
-    return () => window.removeEventListener("keyboard:escape", handleEscape);
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keyboard:escape", () => handleKeyDown({ key: "Escape" }));
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keyboard:escape", () => handleKeyDown({ key: "Escape" }));
+    };
   }, []);
 
   return (
     <div className="relative min-h-screen">
       <AuroraBackground />
+      <CommandPalette open={commandPaletteOpen} setOpen={setCommandPaletteOpen} />
 
       <header className="glass-nav sticky top-0 z-40">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-5">

@@ -3,6 +3,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import AppShell from "@/components/shell/AppShell";
 import DashboardStats from "@/components/dashboard/DashboardStats";
+import { DashboardInsights } from "@/components/dashboard/DashboardInsights";
+import { ActivityFeed } from "@/components/dashboard/ActivityFeed";
 import BriefRow from "@/components/dashboard/BriefRow";
 import SpecularButton from "@/components/ui/SpecularButton";
 import { listBriefs, migrateLegacyBriefs } from "@/lib/briefStore";
@@ -81,7 +83,11 @@ function DashboardPage() {
         </Link>
       }
     >
-      <DashboardStats stats={stats} />
+      <DashboardInsights briefs={briefs} />
+
+      <div className="mt-8">
+        <DashboardStats stats={stats} />
+      </div>
 
       <div className="mt-8 flex items-center justify-between gap-3">
         <div className="glass-soft flex gap-1 rounded-full p-1">
@@ -105,31 +111,39 @@ function DashboardPage() {
         </p>
       </div>
 
-      <div className="mt-3 space-y-2">
-        {loading
-          ? [0, 1, 2].map((key) => <div key={key} className="glass h-[76px] animate-pulse rounded-2xl opacity-60" />)
-          : rows.map((brief, index) => <BriefRow key={brief.id} brief={brief} index={index} onUpdate={handleBriefUpdate} />)}
+      <div className="mt-3 grid gap-4 lg:grid-cols-3">
+        {/* Activity Feed - Takes 1 column */}
+        <div className="lg:col-span-1">
+          <ActivityFeed briefs={briefs} limit={8} />
+        </div>
 
-        {!loading && stats.total === 0 && (
-          <div className="rounded-3xl border border-dashed border-white/[0.14] bg-white/[0.02] px-6 py-14 text-center backdrop-blur-xl">
-            <p className="font-heading text-lg font-medium">No briefs yet</p>
-            <p className="mx-auto mt-2 max-w-sm text-[13px] leading-relaxed text-muted-foreground">
-              Paste a client message on the home page and every brief you analyze shows up here.
+        {/* Brief List - Takes 2 columns */}
+        <div className="space-y-2 lg:col-span-2">
+          {loading
+            ? [0, 1, 2].map((key) => <div key={key} className="glass h-[76px] animate-pulse rounded-2xl opacity-60" />)
+            : rows.map((brief, index) => <BriefRow key={brief.id} brief={brief} index={index} onUpdate={handleBriefUpdate} />)}
+
+          {!loading && stats.total === 0 && (
+            <div className="rounded-3xl border border-dashed border-white/[0.14] bg-white/[0.02] px-6 py-14 text-center backdrop-blur-xl">
+              <p className="font-heading text-lg font-medium">No briefs yet</p>
+              <p className="mx-auto mt-2 max-w-sm text-[13px] leading-relaxed text-muted-foreground">
+                Paste a client message on the home page and every brief you analyze shows up here.
+              </p>
+              <Link
+                to="/"
+                className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2.5 text-[12.5px] transition-colors hover:border-primary/40 hover:text-primary"
+              >
+                Analyze a client message
+              </Link>
+            </div>
+          )}
+
+          {!loading && stats.total > 0 && rows.length === 0 && (
+            <p className="glass rounded-2xl px-4 py-8 text-center text-[12.5px] text-muted-foreground">
+              Nothing in this state right now.
             </p>
-            <Link
-              to="/"
-              className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2.5 text-[12.5px] transition-colors hover:border-primary/40 hover:text-primary"
-            >
-              Analyze a client message
-            </Link>
-          </div>
-        )}
-
-        {!loading && stats.total > 0 && rows.length === 0 && (
-          <p className="glass rounded-2xl px-4 py-8 text-center text-[12.5px] text-muted-foreground">
-            Nothing in this state right now.
-          </p>
-        )}
+          )}
+        </div>
       </div>
     </AppShell>
   );
