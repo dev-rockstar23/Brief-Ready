@@ -56,7 +56,7 @@ export default function IntakeForm() {
         risk: result.risk,
         status: "draft",
       });
-      navigate({ to: "/briefs/$briefId", params: { briefId: saved.id } });
+      navigate({ to: "/_authed/briefs/$briefId", params: { briefId: saved.id } });
     } catch {
       setLoading(false);
       setError("The analysis did not come back. Try again in a moment.");

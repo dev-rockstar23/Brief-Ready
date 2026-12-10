@@ -1,33 +1,28 @@
-﻿import { useEffect, useRef, useState } from "react";
+import * as React from "react"
 
-// Returns { width, height } of the element referenced by `ref`, updated via ResizeObserver.
-// Returns null until the first measurement is taken (pre-paint).
 export function useSize(ref) {
-  const [size, setSize] = useState(null);
-  const observerRef = useRef(null);
+  const [size, setSize] = React.useState(null)
 
-  useEffect(() => {
-    const el = ref?.current;
-    if (!el) return;
+  // useLayoutEffect (not useEffect): the initial measurement must land before
+  // the browser paints, so consumers can render their real content on the
+  // very first painted frame instead of a guess. A ResizeObserver's first
+  // callback arrives too late for that — by then an <img> src guess has
+  // already been dispatched to the network.
+  React.useLayoutEffect(() => {
+    const element = ref.current
+    if (!element) return
 
-    const update = (entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      const { width, height } = entry.contentRect;
-      setSize({ width: Math.round(width), height: Math.round(height) });
-    };
+    const rect = element.getBoundingClientRect()
+    setSize({ width: rect.width, height: rect.height })
 
-    observerRef.current = new ResizeObserver(update);
-    observerRef.current.observe(el);
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      setSize({ width, height })
+    })
 
-    // Measure immediately so size is available synchronously if already laid out.
-    const { width, height } = el.getBoundingClientRect();
-    if (width || height) setSize({ width: Math.round(width), height: Math.round(height) });
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref])
 
-    return () => {
-      observerRef.current?.disconnect();
-    };
-  }, [ref]);
-
-  return size;
+  return size
 }

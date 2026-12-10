@@ -1,4 +1,5 @@
-import { base44 } from "@/api/base44Client";
+// Local storage backend for intake templates.
+const STORE_KEY = "briefready.templates.v2";
 
 export const TEMPLATE_PRESETS = {
   website: [
@@ -33,21 +34,41 @@ export function emptyTemplate(projectType = "website") {
   };
 }
 
-function stripBuiltIns(record) {
-  const { id, created_date, updated_date, created_by_id, created_by, ...data } = record;
-  return data;
+function load() {
+  if (typeof window === "undefined") return {};
+  try { return JSON.parse(window.localStorage.getItem(STORE_KEY) || "{}"); } catch { return {}; }
+}
+function save(map) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(STORE_KEY, JSON.stringify(map));
+}
+function makeId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
 export async function listTemplates() {
-  return base44.entities.IntakeTemplate.list("-created_date", 100);
+  const map = load();
+  return Object.values(map).sort((a, b) => (b.created_date || 0) - (a.created_date || 0));
 }
 
 export async function saveTemplate(template) {
-  const data = stripBuiltIns(template);
-  if (template.id) return base44.entities.IntakeTemplate.update(template.id, data);
-  return base44.entities.IntakeTemplate.create(data);
+  const map = load();
+  const { id, created_date, updated_date, created_by_id, created_by, ...data } = template;
+  if (id) {
+    const updated = { ...map[id], ...data, id, updated_date: Date.now() };
+    map[id] = updated;
+    save(map);
+    return updated;
+  }
+  const newId = makeId();
+  const created = { ...data, id: newId, created_date: Date.now(), updated_date: Date.now() };
+  map[newId] = created;
+  save(map);
+  return created;
 }
 
 export async function removeTemplate(id) {
-  return base44.entities.IntakeTemplate.delete(id);
+  const map = load();
+  delete map[id];
+  save(map);
 }

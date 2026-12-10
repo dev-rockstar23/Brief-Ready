@@ -3,6 +3,7 @@ import { Toaster } from "sonner";
 import { AuthProvider } from "@/lib/AuthContext";
 import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
 import { NotFound } from "@/components/NotFound";
+import PageTransition from "@/components/PageTransition";
 
 export const Route = createRootRouteWithContext()({
   head: () => ({
@@ -33,6 +34,7 @@ function RootComponent() {
     <RootDocument>
       <AuthProvider>
         <Outlet />
+        <PageTransition />
       </AuthProvider>
     </RootDocument>
   );
