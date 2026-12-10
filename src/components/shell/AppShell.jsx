@@ -31,10 +31,48 @@ export default function AppShell({ eyebrow, title, description, actions, childre
   useEffect(() => {
     // Global keyboard shortcuts
     function handleKeyDown(e) {
+      // Ignore if user is typing in an input
+      const target = e.target;
+      const isTyping = target instanceof HTMLInputElement || 
+                      target instanceof HTMLTextAreaElement || 
+                      target.isContentEditable;
+
       // Cmd/Ctrl+K - Command palette
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
         setCommandPaletteOpen((open) => !open);
+        return;
+      }
+
+      // Don't intercept other shortcuts when typing
+      if (isTyping && e.key !== "Escape") return;
+
+      // Cmd/Ctrl+N - New brief
+      if ((e.metaKey || e.ctrlKey) && e.key === "n") {
+        e.preventDefault();
+        window.location.href = "/";
+        return;
+      }
+
+      // Cmd/Ctrl+D - Dashboard
+      if ((e.metaKey || e.ctrlKey) && e.key === "d") {
+        e.preventDefault();
+        window.location.href = "/dashboard";
+        return;
+      }
+
+      // Cmd/Ctrl+Q - Questions
+      if ((e.metaKey || e.ctrlKey) && e.key === "q") {
+        e.preventDefault();
+        window.location.href = "/questions";
+        return;
+      }
+
+      // / - Open command palette (search)
+      if (e.key === "/" && !isTyping) {
+        e.preventDefault();
+        setCommandPaletteOpen(true);
+        return;
       }
 
       // Esc - Close modals/drawers
