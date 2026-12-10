@@ -43,8 +43,8 @@ function BlockLogo() {
 // A diagonal stripe of orange-to-white colour sweeps across the text on a loop.
 function BriefReadyWordmark() {
   return (
-    <span className="wordmark-gradient font-heading text-[17px] font-semibold tracking-tight">
-      BriefReady
+    <span className="wordmark-gradient font-pricedown text-[18px] font-black tracking-tight">
+      Brief Ready
     </span>
   );
 }

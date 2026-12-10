@@ -16,6 +16,14 @@ export const Route = createFileRoute("/_authed/clients")({
         name: "description",
         content: "The founders you work with: contact details, preferred channel and how they like to be briefed.",
       },
+      // Open Graph
+      { property: "og:title", content: "Client profiles — BriefReady" },
+      { property: "og:description", content: "Manage your client profiles with contact details and briefing preferences." },
+      { property: "og:type", content: "website" },
+      // Twitter Card
+      { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "Client profiles — BriefReady" },
+      { name: "twitter:description", content: "Manage your client profiles and preferences." },
     ],
   }),
   beforeLoad: requireAdmin,

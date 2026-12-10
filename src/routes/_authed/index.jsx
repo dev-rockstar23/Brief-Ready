@@ -14,6 +14,16 @@ export const Route = createFileRoute("/_authed/")({
         content:
           "Paste a client message and get verified requirements, a rules-based risk score, a scope brief and the exact questions to ask.",
       },
+      // Open Graph
+      { property: "og:title", content: "BriefReady — vague briefs, verified scope" },
+      { property: "og:description", content: "Turn vague client messages into verified project requirements with AI-powered analysis and risk scoring." },
+      { property: "og:type", content: "website" },
+      { property: "og:image", content: "/og-image.png" },
+      // Twitter Card
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "BriefReady — vague briefs, verified scope" },
+      { name: "twitter:description", content: "Turn vague client messages into verified project requirements with AI-powered analysis and risk scoring." },
+      { name: "twitter:image", content: "/og-image.png" },
     ],
   }),
   component: HomePage,

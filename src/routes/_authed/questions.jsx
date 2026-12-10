@@ -3,10 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
 import AppShell from "@/components/shell/AppShell";
-import ProjectTypePicker from "@/components/ProjectTypePicker";
+import SlideCommit from "@/components/ui/SlideCommit";
 import QuestionCard from "@/components/questions/QuestionCard";
 import { QUESTION_CATEGORIES, QUESTION_LIBRARY } from "@/lib/questionLibrary";
-import { projectTypeLabel } from "@/lib/projectTypes";
+import { projectTypeLabel, PROJECT_TYPES } from "@/lib/projectTypes";
 
 export const Route = createFileRoute("/_authed/questions")({
   head: () => ({
@@ -16,6 +16,14 @@ export const Route = createFileRoute("/_authed/questions")({
         name: "description",
         content: "The questions worth asking before a project starts, grouped by project type and by what they protect.",
       },
+      // Open Graph
+      { property: "og:title", content: "Clarification library — BriefReady" },
+      { property: "og:description", content: "Pre-built questions for landing pages, web apps, and mobile apps to clarify scope before kickoff." },
+      { property: "og:type", content: "website" },
+      // Twitter Card
+      { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "Clarification library — BriefReady" },
+      { name: "twitter:description", content: "Pre-built questions to clarify scope before project kickoff." },
     ],
   }),
   component: QuestionsPage,
@@ -63,9 +71,19 @@ function QuestionsPage() {
         </button>
       }
     >
-      <div className="glass-soft flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between">
-        <ProjectTypePicker value={type} onChange={setType} />
-        <label className="relative flex items-center sm:w-64">
+      <div className="glass-soft flex flex-col gap-3 rounded-2xl p-4">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {PROJECT_TYPES.map((projectType) => (
+            <SlideCommit
+              key={projectType.value}
+              label={`Slide to Open ${projectType.label}`}
+              doneLabel="Opened"
+              successColor="#ff6b35"
+              onCommit={() => setType(projectType.value)}
+            />
+          ))}
+        </div>
+        <label className="relative flex items-center sm:w-full">
           <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-white/25" />
           <input
             value={search}

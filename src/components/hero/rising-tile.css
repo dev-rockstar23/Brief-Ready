@@ -183,6 +183,18 @@
   color: var(--t-color, #f4f1ec);
 }
 
+/* Luxury gradient for "Vague in. Verified out." */
+.rising-tile .hero-title .l2 {
+  font-family: 'Playfair Display', 'Cormorant', Georgia, serif;
+  background: linear-gradient(135deg, #f5f5dc 0%, #ffd6b3 50%, #ff6b35 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  text-shadow: 0 2px 20px rgba(255, 107, 53, 0.3);
+  font-weight: 700;
+  font-style: italic;
+}
+
 .rising-tile .cta {
   flex: none;
   display: inline-flex;

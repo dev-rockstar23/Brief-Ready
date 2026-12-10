@@ -84,7 +84,7 @@ export default function RisingTileHero() {
         </div>
         <div className="hero-bottom">
           <h1 className="hero-block hero-title" id="rt-title">
-            <span className="l1">Vague in.</span>
+            <span className="l1 font-pricedown">Vague in.</span>
             <span className="l2">Verified out.</span>
           </h1>
           <a className="hero-block cta" href="#intake">

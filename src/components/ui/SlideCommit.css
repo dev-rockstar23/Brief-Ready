@@ -1,0 +1,110 @@
+.slide-commit {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.slide-commit.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.slide-commit-track {
+  position: relative;
+  width: 100%;
+  height: 56px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.slide-commit-track:active {
+  cursor: grabbing;
+}
+
+.slide-commit.done .slide-commit-track {
+  background: var(--success-color, #22c55e);
+  border-color: var(--success-color, #22c55e);
+  cursor: default;
+}
+
+.slide-commit-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+}
+
+.slide-commit-done-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 14px;
+  font-weight: 700;
+  color: white;
+  pointer-events: none;
+}
+
+.slide-commit-check-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.slide-commit-handle {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 48px;
+  height: 48px;
+  background: white;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  cursor: grab;
+  touch-action: none;
+}
+
+.slide-commit-handle:active {
+  cursor: grabbing;
+}
+
+.slide-commit-arrow {
+  width: 20px;
+  height: 20px;
+  color: #374151;
+}
+
+.slide-commit-reset {
+  align-self: center;
+  padding: 0.5rem 1rem;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.6);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.slide-commit-reset:hover {
+  color: white;
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.05);
+}

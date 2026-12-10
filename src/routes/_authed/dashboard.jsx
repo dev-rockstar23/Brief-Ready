@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import AppShell from "@/components/shell/AppShell";
 import DashboardStats from "@/components/dashboard/DashboardStats";
 import BriefRow from "@/components/dashboard/BriefRow";
+import SpecularButton from "@/components/ui/SpecularButton";
 import { listBriefs, migrateLegacyBriefs } from "@/lib/briefStore";
 import { briefStatus, summarize } from "@/lib/briefInsights";
 import { cn } from "@/lib/utils";
@@ -13,6 +14,14 @@ export const Route = createFileRoute("/_authed/dashboard")({
     meta: [
       { title: "Dashboard — BriefReady" },
       { name: "description", content: "Every client brief in your workspace with its status and current risk score." },
+      // Open Graph
+      { property: "og:title", content: "Dashboard — BriefReady" },
+      { property: "og:description", content: "Manage all your client briefs with verified requirements and risk scores in one dashboard." },
+      { property: "og:type", content: "website" },
+      // Twitter Card
+      { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "Dashboard — BriefReady" },
+      { name: "twitter:description", content: "Manage all your client briefs with verified requirements and risk scores." },
     ],
   }),
   component: DashboardPage,
@@ -57,12 +66,23 @@ function DashboardPage() {
       title="Dashboard"
       description="Everything you have analyzed, with where each brief stands and what still needs a decision."
       actions={
-        <Link
-          to="/"
-          className="group inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground transition-shadow duration-200 hover:shadow-[0_0_40px_-10px_hsl(var(--primary))]"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          New brief
+        <Link to="/">
+          <SpecularButton
+            size="lg"
+            radius={18}
+            tint="#ff6b35"
+            tintOpacity={0.08}
+            textColor="#f5f5f5"
+            lineColor="#ffffff"
+            baseColor="#ff6b35"
+            intensity={1.2}
+            followMouse
+            proximity={250}
+            className="font-heading text-[13px] font-semibold"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New brief
+          </SpecularButton>
         </Link>
       }
     >

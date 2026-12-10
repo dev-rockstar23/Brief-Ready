@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Pricedown Font (Rockstar Games) ──────────────────────────────────────── */
+@font-face {
+  font-family: 'Pricedown';
+  src: url('/fonts/Pricedown Bl.otf') format('opentype');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
   :root {
     --background: 240 8% 4%;

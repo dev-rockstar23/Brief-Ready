@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Generate Favicon</title>
+</head>
+<body>
+  <h1>Favicon Generator</h1>
+  <canvas id="canvas" width="512" height="512" style="border: 1px solid #ccc;"></canvas>
+  <br><br>
+  <button onclick="download(16)">Download 16x16</button>
+  <button onclick="download(32)">Download 32x32</button>
+  <button onclick="download(180)">Download 180x180 (Apple)</button>
+  <button onclick="download(192)">Download 192x192</button>
+  <button onclick="download(512)">Download 512x512</button>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    function drawFavicon(size) {
+      // Clear canvas
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // Set canvas size
+      canvas.width = size;
+      canvas.height = size;
+
+      // Calculate block size and gap
+      const gap = Math.max(1, Math.floor(size * 0.04));
+      const blockSize = Math.floor((size - gap) / 2);
+
+      // Top-left: Dark gray #525252
+      ctx.fillStyle = '#525252';
+      ctx.fillRect(0, 0, blockSize, blockSize);
+
+      // Top-right: White #ffffff
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(blockSize + gap, 0, blockSize, blockSize);
+
+      // Bottom-left: White #ffffff
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, blockSize + gap, blockSize, blockSize);
+
+      // Bottom-right: Orange #ff6b35
+      ctx.fillStyle = '#ff6b35';
+      ctx.fillRect(blockSize + gap, blockSize + gap, blockSize, blockSize);
+    }
+
+    function download(size) {
+      drawFavicon(size);
+      const link = document.createElement('a');
+      
+      let filename;
+      if (size === 180) {
+        filename = 'apple-touch-icon.png';
+      } else if (size === 192) {
+        filename = 'android-chrome-192x192.png';
+      } else if (size === 512) {
+        filename = 'android-chrome-512x512.png';
+      } else {
+        filename = `favicon-${size}x${size}.png`;
+      }
+      
+      link.download = filename;
+      link.href = canvas.toDataURL();
+      link.click();
+    }
+
+    // Draw initial favicon at 512x512
+    drawFavicon(512);
+  </script>
+</body>
+</html>
