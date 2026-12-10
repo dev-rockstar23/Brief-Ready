@@ -83,8 +83,8 @@ function RiskReportsPage() {
               <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/25">{ranked.length} briefs</p>
             </div>
             <div className="mt-3 space-y-2">
-              {ranked.map((brief) => (
-                <BriefRow key={brief.id} brief={brief} />
+              {ranked.map((brief, index) => (
+                <BriefRow key={brief.id} brief={brief} index={index} />
               ))}
             </div>
           </div>

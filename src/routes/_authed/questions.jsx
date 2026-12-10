@@ -30,10 +30,10 @@ export const Route = createFileRoute("/_authed/questions")({
 });
 
 function QuestionsPage() {
-  const [type, setType] = useState("website");
+  const [activeType, setActiveType] = useState("website");
   const [search, setSearch] = useState("");
 
-  const all = QUESTION_LIBRARY[type] ?? [];
+  const all = QUESTION_LIBRARY[activeType] ?? [];
 
   const groups = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -56,6 +56,11 @@ function QuestionsPage() {
     }
   }
 
+  function handleSlideCommit(projectTypeValue) {
+    setActiveType(projectTypeValue);
+    setSearch(""); // Clear search when switching types
+  }
+
   return (
     <AppShell
       eyebrow="Ask better"
@@ -67,7 +72,7 @@ function QuestionsPage() {
           onClick={copyAll}
           className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2.5 text-[12.5px] transition-colors hover:border-primary/40 hover:text-primary"
         >
-          Copy all {projectTypeLabel(type)} questions
+          Copy all {projectTypeLabel(activeType)} questions
         </button>
       }
     >
@@ -76,10 +81,10 @@ function QuestionsPage() {
           {PROJECT_TYPES.map((projectType) => (
             <SlideCommit
               key={projectType.value}
-              label={`Slide to Open ${projectType.label}`}
+              label={projectType.label}
               doneLabel="Opened"
-              successColor="#ff6b35"
-              onCommit={() => setType(projectType.value)}
+              isActive={activeType === projectType.value}
+              onCommit={() => handleSlideCommit(projectType.value)}
             />
           ))}
         </div>
@@ -95,12 +100,12 @@ function QuestionsPage() {
       </div>
 
       <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.16em] text-white/25">
-        {shown} question{shown === 1 ? "" : "s"} · {projectTypeLabel(type)}
+        {shown} question{shown === 1 ? "" : "s"} · {projectTypeLabel(activeType)}
       </p>
 
       {groups.length === 0 ? (
         <p className="glass mt-3 rounded-2xl px-4 py-10 text-center text-[12.5px] text-muted-foreground">
-          Nothing matches “{search}”. Try a shorter phrase.
+          Nothing matches "{search}". Try a shorter phrase.
         </p>
       ) : (
         <div className="mt-3 space-y-6">

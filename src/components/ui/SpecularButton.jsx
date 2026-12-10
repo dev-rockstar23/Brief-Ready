@@ -2,18 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import "./SpecularButton.css";
 
 /**
- * SpecularButton – Glass button with animated light edge using WebGL2
+ * SpecularButton – Button with metallic specular highlight (like polished metal)
  * Props:
  * - size: "sm" | "md" | "lg" (default: "md")
- * - radius: corner radius in pixels (default: 12)
- * - tint: base tint color (default: "#ff6b35")
- * - tintOpacity: opacity of tint overlay (default: 0.08)
- * - textColor: button text color (default: "#f5f5f5")
- * - lineColor: animated line color (default: "#ffffff")
- * - baseColor: button background color (default: "#ff6b35")
- * - intensity: line brightness multiplier (default: 1.2)
- * - followMouse: whether line follows cursor (default: true)
- * - proximity: mouse proximity detection radius in px (default: 250)
  * - children: button content
  * - onClick: click handler
  * - disabled: disabled state
@@ -21,31 +12,22 @@ import "./SpecularButton.css";
  */
 export default function SpecularButton({
   size = "md",
-  radius = 12,
-  tint = "#ff6b35",
-  tintOpacity = 0.08,
-  textColor = "#f5f5f5",
-  lineColor = "#ffffff",
-  baseColor = "#ff6b35",
-  intensity = 1.2,
-  followMouse = true,
-  proximity = 250,
   children,
   onClick,
   disabled = false,
   className = "",
+  type = "button",
   ...rest
 }) {
   const canvasRef = useRef(null);
   const buttonRef = useRef(null);
-  const [isHovered, setIsHovered] = useState(false);
   const animationRef = useRef(null);
-  const mouseRef = useRef({ x: 0.5, y: 0.5, active: false });
+  const mouseRef = useRef({ x: 0.5, y: 0.5 });
 
   const sizeClasses = {
-    sm: "px-3 py-1.5 text-[11.5px]",
-    md: "px-4 py-2.5 text-[13px]",
-    lg: "px-5 py-3 text-[14px]",
+    sm: "px-4 py-2 text-[12px]",
+    md: "px-6 py-3 text-[14px]",
+    lg: "px-8 py-4 text-[16px]",
   };
 
   useEffect(() => {
@@ -54,7 +36,10 @@ export default function SpecularButton({
     if (!canvas || !button) return;
 
     const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: false });
-    if (!gl) return;
+    if (!gl) {
+      console.warn("WebGL2 not supported, falling back to CSS");
+      return;
+    }
 
     // Vertex shader
     const vertexShaderSource = `#version 300 es
@@ -64,59 +49,53 @@ export default function SpecularButton({
       }
     `;
 
-    // Fragment shader
+    // Fragment shader - metallic specular reflection
     const fragmentShaderSource = `#version 300 es
       precision highp float;
       uniform vec2 u_resolution;
       uniform vec2 u_mouse;
-      uniform float u_radius;
-      uniform vec3 u_tint;
-      uniform float u_tintOpacity;
-      uniform vec3 u_lineColor;
-      uniform float u_intensity;
       uniform float u_time;
-      uniform bool u_active;
       out vec4 fragColor;
 
-      float sdRoundBox(vec2 p, vec2 b, float r) {
-        vec2 q = abs(p) - b + r;
-        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-      }
-
       void main() {
-        vec2 st = gl_FragCoord.xy;
-        vec2 center = u_resolution * 0.5;
-        vec2 p = st - center;
-        vec2 size = u_resolution * 0.5 - vec2(1.0);
+        vec2 uv = gl_FragCoord.xy / u_resolution;
+        vec2 center = vec2(0.5, 0.5);
         
-        // Rounded rectangle mask
-        float d = sdRoundBox(p, size, u_radius);
-        float mask = smoothstep(1.0, 0.0, d);
+        // Base orange color (copper/bronze tone)
+        vec3 baseColor = vec3(1.0, 0.42, 0.21); // #ff6b35
         
-        // Glass base with subtle tint
-        vec3 glassBase = mix(vec3(0.08), u_tint, u_tintOpacity);
-        
-        // Animated specular line
-        vec2 mousePos = u_active ? u_mouse * u_resolution : vec2(u_resolution.x * 0.5, u_resolution.y * 0.3);
-        vec2 toMouse = st - mousePos;
+        // Calculate angle from mouse position
+        vec2 toMouse = u_mouse - uv;
         float dist = length(toMouse);
-        float angle = atan(toMouse.y, toMouse.x) + u_time * 0.5;
+        float angle = atan(toMouse.y, toMouse.x);
         
-        // Create sharp, bright line
-        float lineWidth = 60.0;
-        float lineFalloff = 20.0;
-        float line = smoothstep(lineWidth + lineFalloff, lineWidth, dist) * 
-                     smoothstep(0.0, lineFalloff, dist);
-        line *= (1.0 + 0.3 * sin(angle * 3.0 + u_time));
+        // Create sharp metallic specular highlight
+        // This is the key: a narrow, intense band that follows viewing angle
+        float specularAngle = angle + u_time * 0.3;
+        float specular = pow(max(0.0, cos(specularAngle * 2.0 - 1.0)), 32.0);
         
-        // Edge highlight
-        float edgeDist = abs(d);
-        float edge = exp(-edgeDist * 0.5) * 0.15;
+        // Distance-based intensity (stronger when mouse is closer)
+        float mouseDist = length(u_mouse - uv);
+        float distFactor = smoothstep(1.5, 0.3, mouseDist);
         
-        // Combine
-        vec3 color = glassBase + u_lineColor * line * u_intensity + vec3(edge);
+        // Sharp specular band across the button
+        float band = smoothstep(0.02, 0.0, abs(uv.x - u_mouse.x + sin(uv.y * 3.14159 + u_time) * 0.1));
+        band *= smoothstep(1.0, 0.0, abs(uv.y - 0.5) * 2.0);
         
-        fragColor = vec4(color, mask * 0.95);
+        // Combine specular effects
+        float finalSpecular = max(specular * distFactor, band * 0.8);
+        
+        // Metallic shine color (bright white/cream)
+        vec3 specularColor = vec3(1.0, 0.98, 0.95);
+        
+        // Edge darkening for depth
+        float edgeDark = smoothstep(0.0, 0.1, uv.x) * smoothstep(0.0, 0.1, 1.0 - uv.x);
+        edgeDark *= smoothstep(0.0, 0.1, uv.y) * smoothstep(0.0, 0.1, 1.0 - uv.y);
+        
+        // Combine base color with specular highlight
+        vec3 color = baseColor * (0.85 + edgeDark * 0.15) + specularColor * finalSpecular * 2.5;
+        
+        fragColor = vec4(color, 1.0);
       }
     `;
 
@@ -134,6 +113,7 @@ export default function SpecularButton({
 
     const vertexShader = createShader(gl.VERTEX_SHADER, vertexShaderSource);
     const fragmentShader = createShader(gl.FRAGMENT_SHADER, fragmentShaderSource);
+    if (!vertexShader || !fragmentShader) return;
 
     const program = gl.createProgram();
     gl.attachShader(program, vertexShader);
@@ -148,13 +128,7 @@ export default function SpecularButton({
     const positionAttributeLocation = gl.getAttribLocation(program, "a_position");
     const resolutionUniformLocation = gl.getUniformLocation(program, "u_resolution");
     const mouseUniformLocation = gl.getUniformLocation(program, "u_mouse");
-    const radiusUniformLocation = gl.getUniformLocation(program, "u_radius");
-    const tintUniformLocation = gl.getUniformLocation(program, "u_tint");
-    const tintOpacityUniformLocation = gl.getUniformLocation(program, "u_tintOpacity");
-    const lineColorUniformLocation = gl.getUniformLocation(program, "u_lineColor");
-    const intensityUniformLocation = gl.getUniformLocation(program, "u_intensity");
     const timeUniformLocation = gl.getUniformLocation(program, "u_time");
-    const activeUniformLocation = gl.getUniformLocation(program, "u_active");
 
     const positionBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
@@ -165,17 +139,6 @@ export default function SpecularButton({
     gl.bindVertexArray(vao);
     gl.enableVertexAttribArray(positionAttributeLocation);
     gl.vertexAttribPointer(positionAttributeLocation, 2, gl.FLOAT, false, 0, 0);
-
-    // Convert hex color to RGB
-    function hexToRgb(hex) {
-      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-      return result
-        ? [parseInt(result[1], 16) / 255, parseInt(result[2], 16) / 255, parseInt(result[3], 16) / 255]
-        : [1, 1, 1];
-    }
-
-    const tintRgb = hexToRgb(tint);
-    const lineRgb = hexToRgb(lineColor);
 
     function resize() {
       const dpr = window.devicePixelRatio || 1;
@@ -203,16 +166,7 @@ export default function SpecularButton({
 
       gl.uniform2f(resolutionUniformLocation, canvas.width, canvas.height);
       gl.uniform2f(mouseUniformLocation, mouseRef.current.x, mouseRef.current.y);
-      gl.uniform1f(radiusUniformLocation, radius * (window.devicePixelRatio || 1));
-      gl.uniform3f(tintUniformLocation, tintRgb[0], tintRgb[1], tintRgb[2]);
-      gl.uniform1f(tintOpacityUniformLocation, tintOpacity);
-      gl.uniform3f(lineColorUniformLocation, lineRgb[0], lineRgb[1], lineRgb[2]);
-      gl.uniform1f(intensityUniformLocation, intensity);
       gl.uniform1f(timeUniformLocation, elapsed);
-      gl.uniform1i(activeUniformLocation, mouseRef.current.active ? 1 : 0);
-
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
 
@@ -230,51 +184,32 @@ export default function SpecularButton({
       gl.deleteBuffer(positionBuffer);
       gl.deleteVertexArray(vao);
     };
-  }, [radius, tint, tintOpacity, lineColor, intensity]);
+  }, []);
 
   useEffect(() => {
-    if (!followMouse || !buttonRef.current) return;
+    if (!buttonRef.current) return;
 
     function handleMouseMove(e) {
       const button = buttonRef.current;
       if (!button) return;
 
       const rect = button.getBoundingClientRect();
-      const centerX = rect.left + rect.width / 2;
-      const centerY = rect.top + rect.height / 2;
-      const distX = e.clientX - centerX;
-      const distY = e.clientY - centerY;
-      const distance = Math.sqrt(distX * distX + distY * distY);
-
-      if (distance < proximity) {
-        const relX = (e.clientX - rect.left) / rect.width;
-        const relY = 1 - (e.clientY - rect.top) / rect.height;
-        mouseRef.current = { x: relX, y: relY, active: true };
-      } else {
-        mouseRef.current.active = false;
-      }
+      const relX = (e.clientX - rect.left) / rect.width;
+      const relY = 1 - (e.clientY - rect.top) / rect.height;
+      mouseRef.current = { x: relX, y: relY };
     }
 
     window.addEventListener("mousemove", handleMouseMove);
     return () => window.removeEventListener("mousemove", handleMouseMove);
-  }, [followMouse, proximity]);
+  }, []);
 
   return (
     <button
       ref={buttonRef}
       onClick={onClick}
       disabled={disabled}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => {
-        setIsHovered(false);
-        mouseRef.current.active = false;
-      }}
-      className={`specular-button ${sizeClasses[size]} ${isHovered ? "hovered" : ""} ${disabled ? "disabled" : ""} ${className}`}
-      style={{
-        "--base-color": baseColor,
-        "--text-color": textColor,
-        "--radius": `${radius}px`,
-      }}
+      type={type}
+      className={`specular-button ${sizeClasses[size]} ${disabled ? "disabled" : ""} ${className}`}
       {...rest}
     >
       <canvas ref={canvasRef} className="specular-canvas" />

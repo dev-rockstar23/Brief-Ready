@@ -12,8 +12,27 @@ const DOT_STYLES = {
   missing: "bg-danger",
 };
 
-export default function StatusPill({ status }) {
+export default function StatusPill({ status, accentColor }) {
   const statusKey = STATUS_STYLES[status] ? status : "unclear";
+  
+  if (accentColor) {
+    return (
+      <span
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.1em]"
+        )}
+        style={{
+          borderColor: `${accentColor}30`,
+          backgroundColor: `${accentColor}1a`,
+          color: accentColor
+        }}
+      >
+        <span className="h-1 w-1 rounded-full" style={{ backgroundColor: accentColor }} />
+        {statusKey}
+      </span>
+    );
+  }
+  
   return (
     <span
       className={cn(

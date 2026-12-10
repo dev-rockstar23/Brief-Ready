@@ -1,13 +1,19 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Copy, ShieldCheck } from "lucide-react";
+import { ChevronDown, FileCode2, FileJson2, FileText, ShieldCheck } from "lucide-react";
 import { useBrief } from "@/lib/briefContext";
 import { toast } from "sonner";
 import BriefEditor from "@/components/workspace/BriefEditor";
 import DeliverableList from "@/components/workspace/DeliverableList";
 import QuestionList from "@/components/workspace/QuestionList";
-import { formatBrief } from "@/lib/briefMarkdown";
+import { briefToMarkdown, briefToJson, briefToText } from "@/lib/briefMarkdown";
 import { exportFormatMeta, readPrefs } from "@/lib/prefs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export const Route = createFileRoute("/_authed/briefs/$briefId/brief")({
   ssr: false,
@@ -43,10 +49,28 @@ function BriefPage() {
     );
   }
 
-  async function copyBrief() {
+  async function copyAsMarkdown() {
     try {
-      await navigator.clipboard.writeText(formatBrief(brief, format));
-      toast.success(`Brief copied as ${formatMeta.label.toLowerCase()}`);
+      await navigator.clipboard.writeText(briefToMarkdown(brief));
+      toast.success("Copied as Markdown");
+    } catch {
+      toast.error("Could not copy to the clipboard");
+    }
+  }
+
+  async function copyAsJson() {
+    try {
+      await navigator.clipboard.writeText(briefToJson(brief));
+      toast.success("Copied as JSON");
+    } catch {
+      toast.error("Could not copy to the clipboard");
+    }
+  }
+
+  async function copyAsPlainText() {
+    try {
+      await navigator.clipboard.writeText(briefToText(brief));
+      toast.success("Copied as Plain Text");
     } catch {
       toast.error("Could not copy to the clipboard");
     }
@@ -60,13 +84,31 @@ function BriefPage() {
           <h1 className="mt-1.5 font-heading text-2xl font-semibold tracking-[-0.03em]">Project brief</h1>
           <p className="mt-1 text-[12px] text-muted-foreground">Edit anything inline. Changes save as you type.</p>
         </div>
-        <button
-          type="button"
-          onClick={copyBrief}
-          className="group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2.5 text-[12.5px] transition-all hover:border-primary/40 hover:text-primary"
-        >
-          <Copy className="h-3.5 w-3.5" /> Copy as {formatMeta.label.toLowerCase()}
-        </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2.5 text-[12.5px] transition-all hover:border-primary/40 hover:text-primary"
+            >
+              Copy brief
+              <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuItem onClick={copyAsMarkdown} className="cursor-pointer">
+              <FileCode2 className="h-4 w-4" />
+              <span>Copy as Markdown</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={copyAsJson} className="cursor-pointer">
+              <FileJson2 className="h-4 w-4" />
+              <span>Copy as JSON</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={copyAsPlainText} className="cursor-pointer">
+              <FileText className="h-4 w-4" />
+              <span>Copy as Plain Text</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">

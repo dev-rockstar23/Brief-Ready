@@ -4,6 +4,7 @@ import { AuthProvider } from "@/lib/AuthContext";
 import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
 import { NotFound } from "@/components/NotFound";
 import PageTransition from "@/components/PageTransition";
+import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 
 export const Route = createRootRouteWithContext()({
   head: () => ({
@@ -18,7 +19,7 @@ export const Route = createRootRouteWithContext()({
       { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16.png" },
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32.png" },
       { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
-      { rel: "manifest", href: "/site.webmanifest" },
+      { rel: "manifest", href: "/manifest.json" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -35,6 +36,8 @@ export const Route = createRootRouteWithContext()({
 });
 
 function RootComponent() {
+  useKeyboardShortcuts();
+
   return (
     <RootDocument>
       <AuthProvider>

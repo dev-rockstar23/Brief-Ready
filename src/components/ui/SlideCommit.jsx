@@ -1,54 +1,71 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { motion, useMotionValue, useTransform, animate } from "motion/react";
 import { CheckCircle } from "lucide-react";
 import "./SlideCommit.css";
 
 /**
- * SlideCommit – Slide-to-confirm interaction component
+ * SlideCommit – Slide-to-open interaction component
  * Props:
- * - label: Text shown before slide (default: "Slide to pay")
- * - doneLabel: Text shown after completion (default: "Paid")
- * - successColor: Color for completed state (default: "#22c55e")
+ * - label: Text shown before slide (default: "Slide to open")
+ * - doneLabel: Text shown after completion (default: "Opened")
  * - onCommit: Callback fired when slide completes
+ * - isActive: Whether this slide is currently active
  * - disabled: Disabled state
  * - className: Additional CSS classes
  */
 export default function SlideCommit({
-  label = "Slide to pay",
-  doneLabel = "Paid",
-  successColor = "#22c55e",
+  label = "Slide to open",
+  doneLabel = "Opened",
   onCommit,
+  isActive = false,
   disabled = false,
   className = "",
 }) {
-  const [isDone, setIsDone] = useState(false);
   const constraintsRef = useRef(null);
   const dragX = useMotionValue(0);
-  const [trackWidth, setTrackWidth] = useState(0);
+  const trackWidthRef = useRef(0);
+
+  // Reset when isActive changes from true to false
+  useEffect(() => {
+    if (!isActive) {
+      animate(dragX, 0, {
+        type: "spring",
+        stiffness: 400,
+        damping: 30,
+      });
+    } else if (isActive && trackWidthRef.current > 0) {
+      // Snap to end when activated externally
+      animate(dragX, trackWidthRef.current, {
+        type: "spring",
+        stiffness: 400,
+        damping: 30,
+        duration: 0.3,
+      });
+    }
+  }, [isActive, dragX]);
 
   const handleDragStart = () => {
     if (constraintsRef.current) {
       const width = constraintsRef.current.offsetWidth;
-      setTrackWidth(width - 56); // 56px is handle width
+      trackWidthRef.current = width - 44; // 44px is handle width (medium size)
     }
   };
 
   const handleDragEnd = () => {
     const current = dragX.get();
-    const threshold = trackWidth * 0.8;
+    const threshold = trackWidthRef.current * 0.75; // 75% threshold
 
-    if (current >= threshold && !isDone) {
+    if (current >= threshold && !isActive) {
       // Complete the action
-      animate(dragX, trackWidth, {
+      animate(dragX, trackWidthRef.current, {
         type: "spring",
         stiffness: 400,
         damping: 30,
       });
-      setIsDone(true);
       if (onCommit) {
-        setTimeout(() => onCommit(), 300);
+        setTimeout(() => onCommit(), 200);
       }
-    } else if (!isDone) {
+    } else if (!isActive) {
       // Reset
       animate(dragX, 0, {
         type: "spring",
@@ -58,26 +75,13 @@ export default function SlideCommit({
     }
   };
 
-  const progress = useTransform(dragX, [0, trackWidth], [0, 1]);
+  const progress = useTransform(dragX, [0, trackWidthRef.current || 100], [0, 1]);
   const opacity = useTransform(progress, [0, 0.5, 1], [1, 0.5, 0]);
   const doneOpacity = useTransform(progress, [0.7, 1], [0, 1]);
-  const scale = useTransform(progress, [0, 0.5, 1], [1, 1.05, 1]);
-
-  const reset = () => {
-    setIsDone(false);
-    animate(dragX, 0, {
-      type: "spring",
-      stiffness: 400,
-      damping: 30,
-    });
-  };
 
   return (
     <div
-      className={`slide-commit ${isDone ? "done" : ""} ${disabled ? "disabled" : ""} ${className}`}
-      style={{
-        "--success-color": successColor,
-      }}
+      className={`slide-commit ${isActive ? "done" : ""} ${disabled ? "disabled" : ""} ${className}`}
     >
       <div ref={constraintsRef} className="slide-commit-track">
         {/* Label */}
@@ -91,31 +95,22 @@ export default function SlideCommit({
           {doneLabel}
         </motion.div>
 
-        {/* Draggable handle */}
-        {!isDone && (
-          <motion.div
-            className="slide-commit-handle"
-            drag={disabled ? false : "x"}
-            dragConstraints={constraintsRef}
-            dragElastic={0}
-            dragMomentum={false}
-            onDragStart={handleDragStart}
-            onDragEnd={handleDragEnd}
-            style={{ x: dragX, scale }}
-          >
-            <svg className="slide-commit-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-            </svg>
-          </motion.div>
-        )}
+        {/* Draggable handle - always visible */}
+        <motion.div
+          className="slide-commit-handle"
+          drag={disabled || isActive ? false : "x"}
+          dragConstraints={constraintsRef}
+          dragElastic={0}
+          dragMomentum={false}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+          style={{ x: dragX }}
+        >
+          <svg className="slide-commit-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+          </svg>
+        </motion.div>
       </div>
-
-      {/* Reset button (only shows when done) */}
-      {isDone && (
-        <button onClick={reset} className="slide-commit-reset" type="button">
-          Reset
-        </button>
-      )}
     </div>
   );
 }

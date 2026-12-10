@@ -1,0 +1,30 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "src/components/ui/SpecularButton.jsx",
+      "line": "entire component",
+      "issue": "SpecularButton does not match reference design - should have metallic specular highlight effect, not generic glass overlay",
+      "impact": "High - Signature visual component looks generic instead of premium",
+      "fix": "Rewrite WebGL shader to create sharp metallic specular reflection with fresnel behavior"
+    },
+    {
+      "severity": "blocker",
+      "file": "src/components/ui/SlideCommit.jsx",
+      "line": "24-29, 92-96",
+      "issue": "SlideCommit uses wrong pattern - 'Slide to pay' instead of 'Slide to open', has Reset button not in design, size too large (56px should be 48px)",
+      "impact": "High - Wrong UX pattern confuses users",
+      "fix": "Change labels to 'Slide to open'/'Opened', remove Reset button, reduce height to 48px"
+    },
+    {
+      "severity": "blocker",
+      "file": "src/routes/_authed/questions.jsx",
+      "line": "71-79",
+      "issue": "Questions page doesn't properly switch content - SlideCommits are independent and don't reset each other, questions don't update on slide completion",
+      "impact": "Critical - Core user interaction broken, cannot filter questions by project type",
+      "fix": "Add state management so only one SlideCommit shows 'Opened' at a time, questions switch immediately on slide completion"
+    }
+  ],
+  "reviewDoc": "d:\\Discord Projects\\Hackathon\\CodeWithPune\\briefready2\\.agents\\tasks\\ui-enhancement\\review.md"
+}

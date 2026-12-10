@@ -60,6 +60,10 @@ function DashboardPage() {
   const rows = filter === "all" ? stats.rows : stats.rows.filter((brief) => briefStatus(brief) === filter);
   const counts = { all: stats.total, review: stats.counts.review, approved: stats.counts.approved };
 
+  const handleBriefUpdate = (updatedBrief) => {
+    setBriefs((prev) => prev.map((b) => (b.id === updatedBrief.id ? updatedBrief : b)));
+  };
+
   return (
     <AppShell
       eyebrow="Workspace"
@@ -69,15 +73,6 @@ function DashboardPage() {
         <Link to="/">
           <SpecularButton
             size="lg"
-            radius={18}
-            tint="#ff6b35"
-            tintOpacity={0.08}
-            textColor="#f5f5f5"
-            lineColor="#ffffff"
-            baseColor="#ff6b35"
-            intensity={1.2}
-            followMouse
-            proximity={250}
             className="font-heading text-[13px] font-semibold"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -113,7 +108,7 @@ function DashboardPage() {
       <div className="mt-3 space-y-2">
         {loading
           ? [0, 1, 2].map((key) => <div key={key} className="glass h-[76px] animate-pulse rounded-2xl opacity-60" />)
-          : rows.map((brief) => <BriefRow key={brief.id} brief={brief} />)}
+          : rows.map((brief, index) => <BriefRow key={brief.id} brief={brief} index={index} onUpdate={handleBriefUpdate} />)}
 
         {!loading && stats.total === 0 && (
           <div className="rounded-3xl border border-dashed border-white/[0.14] bg-white/[0.02] px-6 py-14 text-center backdrop-blur-xl">

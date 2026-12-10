@@ -22,32 +22,12 @@ export function NotFound({ children }) {
         <div className="not-found-actions">
           <SpecularButton
             size="lg"
-            radius={18}
-            tint="#ff6b35"
-            tintOpacity={0.08}
-            textColor="#f5f5f5"
-            lineColor="#ffffff"
-            baseColor="#ff6b35"
-            intensity={1.2}
-            followMouse
-            proximity={250}
             onClick={() => window.history.back()}
           >
             Go back
           </SpecularButton>
           <Link to="/">
-            <SpecularButton
-              size="lg"
-              radius={18}
-              tint="#ff6b35"
-              tintOpacity={0.08}
-              textColor="#f5f5f5"
-              lineColor="#ffffff"
-              baseColor="#ff6b35"
-              intensity={1.2}
-              followMouse
-              proximity={250}
-            >
+            <SpecularButton size="lg">
               Return Home
             </SpecularButton>
           </Link>

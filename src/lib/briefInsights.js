@@ -4,9 +4,13 @@ export const BRIEF_STATUS = {
   approved: { label: "Approved", cls: "border-success/30 bg-success/10 text-success", dot: "bg-success" },
   review: { label: "In review", cls: "border-warn/30 bg-warn/10 text-warn", dot: "bg-warn" },
   draft: { label: "Draft", cls: "border-white/15 bg-white/[0.05] text-white/55", dot: "bg-white/40" },
+  archived: { label: "Archived", cls: "border-white/10 bg-white/[0.03] text-white/35", dot: "bg-white/25" },
 };
 
 export function briefStatus(brief) {
+  // Check explicit status first (for user-set statuses like archived)
+  if (brief.status && BRIEF_STATUS[brief.status]) return brief.status;
+  // Fall back to inferred status
   if (brief.brief) return "approved";
   if ((brief.requirements ?? []).length) return "review";
   return "draft";
