@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AuroraBackground from "@/components/glass/AuroraBackground";
 import { CommandPalette } from "@/components/ui/CommandPalette";
 import { useAuth } from "@/lib/AuthContext";
@@ -19,28 +19,37 @@ function initials(user) {
 }
 
 // ── LiquidNav ────────────────────────────────────────────────────────────────
-// Active pill indicator with two effects:
-//   1. SHAPE: Pill shatters into 3 small oval drops → drops travel → reassemble
-//   2. TEXT: On landing, orange+gold strips sweep through the active text twice
-
 function LiquidNav({ pathname }) {
   const wrapRef = useRef(null);
   const pillRef = useRef(null);
+  const stripRef = useRef(null);       // the shimmer overlay inside the pill
   const dropsRef = useRef([]);
   const linkRefs = useRef({});
   const prevPathRef = useRef(null);
-  const shimmerTimerRef = useRef(null);
 
-  const setLinkRef = (to) => (el) => { linkRefs.current[to] = el; };
+  // Stable ref setter — won't recreate on every render
+  const setLinkRef = useCallback((to) => (el) => {
+    linkRefs.current[to] = el;
+  }, []);
 
-  const getRect = (to) => {
+  const getRect = useCallback((to) => {
     const link = linkRefs.current[to];
     const wrap = wrapRef.current;
     if (!link || !wrap) return null;
     const lr = link.getBoundingClientRect();
     const nr = wrap.getBoundingClientRect();
     return { left: lr.left - nr.left, top: lr.top - nr.top, width: lr.width, height: lr.height };
-  };
+  }, []);
+
+  // Fire the pill strip shimmer: runs 2 seconds after navigation
+  const fireStrip = useCallback(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    // Reset by removing animation, forcing reflow, then re-adding
+    strip.style.animation = "none";
+    void strip.offsetWidth; // reflow
+    strip.style.animation = "pill-strip-run 1.6s ease forwards";
+  }, []);
 
   useEffect(() => {
     const pill = pillRef.current;
@@ -62,7 +71,7 @@ function LiquidNav({ pathname }) {
       pill.style.height = `${toRect.height}px`;
       pill.style.borderRadius = "999px";
       pill.style.opacity = "1";
-      drops.forEach((d) => { if (d) d.style.opacity = "0"; });
+      drops.forEach((d) => { if (d) { d.style.opacity = "0"; } });
       return;
     }
 
@@ -73,65 +82,63 @@ function LiquidNav({ pathname }) {
     const midX = (fromCx + toCx) / 2;
     const cy = fromRect.top + h / 2;
     const goingRight = toCx > fromCx;
-
-    // ── Phase 1 (0–130ms): main pill collapses to small circle ──────────────
     const spring = "cubic-bezier(0.34, 1.56, 0.64, 1)";
-    pill.style.transition = `left 0.13s ease-in, width 0.13s ease-in, height 0.13s ease-in, border-radius 0.13s ease-in, top 0.13s ease-in`;
+
+    // ── Phase 1 (0–130ms): pill collapses ───────────────────────────────────
+    pill.style.transition = "left 0.13s ease-in, width 0.13s ease-in, height 0.13s ease-in, border-radius 0.13s ease-in, top 0.13s ease-in";
     pill.style.left = `${fromCx - h * 0.4}px`;
     pill.style.width = `${h * 0.8}px`;
     pill.style.height = `${h * 0.8}px`;
     pill.style.top = `${fromRect.top + h * 0.1}px`;
     pill.style.borderRadius = "50%";
 
-    // Show 3 satellite drops scattered around the mid-point
-    // Drop positions: left of mid, centre-below, right of mid
+    // Satellite drops initial position
     const dropConfigs = [
-      { dx: goingRight ? -24 : 24, dy: 6,  w: h * 0.45, h: h * 0.55 },
-      { dx: 0,                     dy: 10, w: h * 0.6,  h: h * 0.5  },
-      { dx: goingRight ? 20 : -20, dy: 5,  w: h * 0.38, h: h * 0.5  },
+      { dx: goingRight ? -24 : 24, dy: 6,  w: h * 0.45, dh: h * 0.55 },
+      { dx: 0,                     dy: 10, w: h * 0.6,  dh: h * 0.5  },
+      { dx: goingRight ? 20 : -20, dy: 5,  w: h * 0.38, dh: h * 0.5  },
     ];
     drops.forEach((d, i) => {
       const cfg = dropConfigs[i];
       if (!d || !cfg) return;
       d.style.transition = "none";
       d.style.left = `${fromCx - cfg.w / 2 + cfg.dx * 0.3}px`;
-      d.style.top = `${cy - cfg.h / 2 + cfg.dy * 0.3}px`;
+      d.style.top = `${cy - cfg.dh / 2 + cfg.dy * 0.3}px`;
       d.style.width = `${cfg.w}px`;
-      d.style.height = `${cfg.h}px`;
+      d.style.height = `${cfg.dh}px`;
       d.style.opacity = "0";
       d.style.borderRadius = "50%";
     });
 
-    // ── Phase 2 (130–280ms): drops appear + scatter toward midpoint ─────────
+    // ── Phase 2 (100–250ms): drops scatter to midpoint ──────────────────────
     setTimeout(() => {
       drops.forEach((d, i) => {
         const cfg = dropConfigs[i];
         if (!d || !cfg) return;
         d.style.transition = `left 0.15s ${spring}, top 0.15s ${spring}, opacity 0.1s ease`;
         d.style.left = `${midX - cfg.w / 2 + cfg.dx}px`;
-        d.style.top = `${cy - cfg.h / 2 + cfg.dy}px`;
+        d.style.top = `${cy - cfg.dh / 2 + cfg.dy}px`;
         d.style.opacity = "0.75";
       });
     }, 100);
 
-    // ── Phase 3 (280–460ms): drops + pill travel to target ──────────────────
+    // ── Phase 3 (280–460ms): travel to target ───────────────────────────────
     setTimeout(() => {
       const easeTravel = "0.18s cubic-bezier(0.4, 0, 0.6, 1)";
       pill.style.transition = `left ${easeTravel}, top ${easeTravel}`;
       pill.style.left = `${toCx - h * 0.4}px`;
       pill.style.top = `${toRect.top + h * 0.1}px`;
-
       drops.forEach((d, i) => {
         const cfg = dropConfigs[i];
         if (!d || !cfg) return;
         d.style.transition = `left 0.18s ${spring}, top 0.18s ${spring}, opacity 0.12s ease`;
         d.style.left = `${toCx - cfg.w / 2 + cfg.dx}px`;
-        d.style.top = `${toRect.top + toRect.height / 2 - cfg.h / 2 + cfg.dy}px`;
+        d.style.top = `${toRect.top + toRect.height / 2 - cfg.dh / 2 + cfg.dy}px`;
         d.style.opacity = "0.6";
       });
     }, 280);
 
-    // ── Phase 4 (460–600ms): drops converge into pill, pill expands ─────────
+    // ── Phase 4 (460–600ms): drops absorb, pill expands ─────────────────────
     setTimeout(() => {
       const absorb = `0.14s ${spring}`;
       drops.forEach((d) => {
@@ -151,27 +158,23 @@ function LiquidNav({ pathname }) {
       pill.style.borderRadius = "999px";
     }, 460);
 
-    // ── Phase 5 (620ms): orange+gold strip sweeps through active TEXT twice ──
-    if (shimmerTimerRef.current) clearTimeout(shimmerTimerRef.current);
-    shimmerTimerRef.current = setTimeout(() => {
-      const activeLink = linkRefs.current[pathname];
-      if (!activeLink) return;
-      // Force restart: remove then re-add the class
-      activeLink.classList.remove("text-shimmer");
-      // Trigger reflow so the animation restarts cleanly
-      void activeLink.offsetWidth;
-      activeLink.classList.add("text-shimmer");
-      setTimeout(() => activeLink.classList.remove("text-shimmer"), 920);
-    }, 580);
+    // ── Phase 5 (2000ms): 1 gold strip + 1 orange strip run through the pill ─
+    // Uses the stripRef span INSIDE the pill — always present regardless of
+    // navigation, fires via direct animation property (no class toggling)
+    setTimeout(fireStrip, 2000);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
   return (
     <div ref={wrapRef} className="liquid-nav-wrap">
-      {/* Main pill that morphs */}
-      <span ref={pillRef} className="liquid-pill" aria-hidden="true" />
-      {/* 3 satellite drop elements */}
+      {/* Main glass pill */}
+      <span ref={pillRef} className="liquid-pill" aria-hidden="true">
+        {/* Strip overlay — always inside the pill, animates on demand */}
+        <span ref={stripRef} className="liquid-pill-strip" aria-hidden="true" />
+      </span>
+
+      {/* 3 satellite drops */}
       {[0, 1, 2].map((i) => (
         <span
           key={i}
@@ -225,7 +228,6 @@ export default function AppShell({ eyebrow, title, description, actions, childre
       const isTyping = target instanceof HTMLInputElement ||
                       target instanceof HTMLTextAreaElement ||
                       target.isContentEditable;
-
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
         setCommandPaletteOpen((open) => !open);
@@ -250,7 +252,7 @@ export default function AppShell({ eyebrow, title, description, actions, childre
       <CommandPalette open={commandPaletteOpen} setOpen={setCommandPaletteOpen} />
 
       <style>{`
-        /* ── Pricedown wordmark (same as SiteHeader) ── */
+        /* ── Pricedown wordmark ── */
         @keyframes app-brand-sweep {
           0%   { background-position: -200% center; }
           100% { background-position: 200% center;  }
@@ -269,7 +271,7 @@ export default function AppShell({ eyebrow, title, description, actions, childre
           animation: app-brand-sweep 3.6s linear infinite;
         }
 
-        /* ── 4-block logo (same as SiteHeader) ── */
+        /* ── 4-block logo ── */
         .app-logo-block {
           transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1),
                       background-color 0.22s ease;
@@ -289,18 +291,56 @@ export default function AppShell({ eyebrow, title, description, actions, childre
           overflow-x: auto;
         }
 
-        /* Main pill — glass, same as original active nav */
+        /* Glass pill */
         .liquid-pill {
           position: absolute;
           pointer-events: none;
           z-index: 0;
           border-radius: 999px;
           opacity: 0;
+          overflow: hidden;
           background: rgba(255, 255, 255, 0.09);
           box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
         }
 
-        /* 3 satellite drop elements — same glass style, oval shaped */
+        /* ── Strip overlay INSIDE the pill ─────────────────────────────────
+           Two distinct bands: gold (#ffd060) then orange (#ff7a1a), separated
+           by a gap. They sweep left-to-right once across the pill width.
+           Triggered by setting animation property directly (no class needed). */
+        .liquid-pill-strip {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          border-radius: inherit;
+          /* Start off-screen to the left */
+          background: linear-gradient(
+            90deg,
+            transparent       0%,
+            transparent       8%,
+            #ffd060           12%,   /* gold strip — 4% wide */
+            #ffd060           16%,
+            transparent       19%,   /* gap between strips */
+            transparent       23%,
+            #ff7a1a           27%,   /* orange strip — 4% wide */
+            #ff7a1a           31%,
+            transparent       34%,
+            transparent       100%
+          );
+          background-size: 300% 100%;
+          background-position: 200% 0;    /* starts hidden right */
+          opacity: 0;
+        }
+
+        /* When fired: sweep left → right once, then fade */
+        @keyframes pill-strip-run {
+          0%   { background-position: 200% 0;  opacity: 0; }
+          6%   { opacity: 0.9; }
+          55%  { background-position: -60% 0;  opacity: 0.9; }
+          80%  { background-position: -100% 0; opacity: 0.6; }
+          100% { background-position: -120% 0; opacity: 0; }
+        }
+
+        /* Satellite drops */
         .liquid-drop-sat {
           position: absolute;
           pointer-events: none;
@@ -311,7 +351,7 @@ export default function AppShell({ eyebrow, title, description, actions, childre
           box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
         }
 
-        /* Nav link text above everything */
+        /* Nav link text */
         .liquid-nav-link {
           position: relative;
           z-index: 10;
@@ -321,32 +361,6 @@ export default function AppShell({ eyebrow, title, description, actions, childre
           font-size: 12.5px;
           transition: color 0.2s ease;
           text-decoration: none;
-          overflow: hidden;
-        }
-
-        /* ── Orange+gold strip sweeps through TEXT twice on landing ── */
-        /* Done with background-clip:text so it only colours the letters */
-        @keyframes text-shimmer-sweep {
-          0%   { background-position: 200% center; }
-          100% { background-position: -200% center; }
-        }
-        .text-shimmer {
-          background: linear-gradient(
-            90deg,
-            #ffffff 0%,
-            #ffffff 20%,
-            #ff9a2e 35%,
-            #ffd060 50%,
-            #ff9a2e 65%,
-            #ffffff 80%,
-            #ffffff 100%
-          );
-          background-size: 300% auto;
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-          /* 2 full sweeps in 900ms */
-          animation: text-shimmer-sweep 0.45s linear 2;
         }
       `}</style>
 
