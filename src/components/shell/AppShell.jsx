@@ -223,7 +223,7 @@ export default function AppShell({ eyebrow, title, description, actions, childre
           overflow-x: auto;
         }
 
-        /* The single morphing blob */
+        /* The single morphing blob — resting = glass pill, same as original nav */
         .liquid-blob {
           position: absolute;
           top: 0;
@@ -232,25 +232,31 @@ export default function AppShell({ eyebrow, title, description, actions, childre
           z-index: 0;
           border-radius: 999px;
           opacity: 0;
-          background: linear-gradient(
-            105deg,
-            rgba(255, 107, 53, 0.22) 0%,
-            rgba(255, 160, 50, 0.32) 50%,
-            rgba(255, 107, 53, 0.22) 100%
-          );
+          /* Glass pill — matches original active nav style */
+          background: rgba(255, 255, 255, 0.09);
           box-shadow:
-            inset 0 1px 0 rgba(255, 180, 80, 0.3),
-            0 0 10px rgba(255, 120, 10, 0.18);
+            inset 0 1px 0 rgba(255, 255, 255, 0.14),
+            0 1px 3px rgba(0, 0, 0, 0.12);
         }
 
-        /* Orange→gold flash when blob lands on new pill */
+        /* Orange+gold shimmer strips sweep left→right TWICE on landing */
         @keyframes blob-flash-anim {
-          0%   { background: linear-gradient(105deg, rgba(255,107,53,0.22) 0%, rgba(255,160,50,0.32) 50%, rgba(255,107,53,0.22) 100%); box-shadow: inset 0 1px 0 rgba(255,180,80,0.3), 0 0 10px rgba(255,120,10,0.18); }
-          35%  { background: linear-gradient(105deg, rgba(255,140,30,0.55) 0%, rgba(255,210,80,0.7) 50%, rgba(255,140,30,0.55) 100%); box-shadow: inset 0 1px 0 rgba(255,220,100,0.6), 0 0 24px rgba(255,160,30,0.5), 0 0 48px rgba(255,100,10,0.2); }
-          100% { background: linear-gradient(105deg, rgba(255,107,53,0.22) 0%, rgba(255,160,50,0.32) 50%, rgba(255,107,53,0.22) 100%); box-shadow: inset 0 1px 0 rgba(255,180,80,0.3), 0 0 10px rgba(255,120,10,0.18); }
+          /* strip 1 enters from left */
+          0%   { background: rgba(255,255,255,0.09); }
+          8%   { background: linear-gradient(90deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.09) 15%, rgba(255,160,30,0.7) 30%, rgba(255,210,70,0.85) 45%, rgba(255,160,30,0.7) 60%, rgba(255,255,255,0.09) 75%); }
+          /* strip 1 exits right, strip 2 enters from left */
+          30%  { background: linear-gradient(90deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.09) 55%, rgba(255,140,20,0.65) 70%, rgba(255,200,60,0.8) 82%, rgba(255,140,20,0.65) 92%, rgba(255,255,255,0.09) 100%); }
+          /* strip 2 sweeps through */
+          55%  { background: linear-gradient(90deg, rgba(255,140,20,0.6) 0%, rgba(255,200,60,0.75) 15%, rgba(255,140,20,0.6) 30%, rgba(255,255,255,0.09) 45%); }
+          /* strip 2 exits, return to glass */
+          80%  { background: rgba(255,255,255,0.09); }
+          100% { background: rgba(255,255,255,0.09); }
         }
         .liquid-blob.blob-flash {
-          animation: blob-flash-anim 0.5s ease forwards;
+          animation: blob-flash-anim 0.72s ease forwards;
+          box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.14),
+            0 1px 3px rgba(0, 0, 0, 0.12);
         }
 
         /* Nav link text above the blob */
