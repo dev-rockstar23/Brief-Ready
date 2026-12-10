@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
 import SiteHeader from "@/components/SiteHeader";
 import RisingTileHero from "@/components/hero/RisingTileHero";
 import HowItWorks from "@/components/HowItWorks";
@@ -30,6 +31,18 @@ export const Route = createFileRoute("/_authed/")({
 });
 
 function HomePage() {
+  // Scroll to intake form if the page was opened with #intake-form hash
+  useEffect(() => {
+    if (window.location.hash === "#intake-form") {
+      // Small delay to let the page render fully before scrolling
+      const timer = setTimeout(() => {
+        const el = document.querySelector("#intake-form");
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, []);
+
   return (
     <div className="min-h-screen">
       <SiteHeader />

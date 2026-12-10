@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import AuroraBackground from "@/components/glass/AuroraBackground";
 import { CommandPalette } from "@/components/ui/CommandPalette";
 import { useAuth } from "@/lib/AuthContext";
-import { isAdmin } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -12,8 +11,6 @@ const NAV = [
   { to: "/questions", label: "Questions" },
   { to: "/guide", label: "Guide" },
 ];
-
-const ADMIN_NAV = { to: "/admin", label: "Admin" };
 
 function initials(user) {
   const source = String(user?.full_name || user?.email || "").trim();
@@ -25,8 +22,19 @@ function initials(user) {
 export default function AppShell({ eyebrow, title, description, actions, children }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { user, logout } = useAuth();
-  const items = isAdmin(user) ? [...NAV, ADMIN_NAV] : NAV;
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+
+  const handleAnalyzeBrief = (e) => {
+    e.preventDefault();
+    if (pathname === "/") {
+      const intakeForm = document.querySelector("#intake-form");
+      if (intakeForm) {
+        intakeForm.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    } else {
+      window.location.href = "/#intake-form";
+    }
+  };
 
   useEffect(() => {
     // Global keyboard shortcuts
@@ -115,7 +123,7 @@ export default function AppShell({ eyebrow, title, description, actions, childre
           </Link>
 
           <nav className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
-            {items.map((item) => {
+            {NAV.map((item) => {
               const active = pathname === item.to;
               return (
                 <Link
@@ -135,15 +143,16 @@ export default function AppShell({ eyebrow, title, description, actions, childre
           </nav>
 
           <div className="flex shrink-0 items-center gap-2">
-            <Link
-              to="/"
+            <button
+              type="button"
+              onClick={handleAnalyzeBrief}
               className="group hidden items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-[13px] font-medium transition-all duration-200 hover:border-primary/40 hover:bg-primary/10 hover:text-primary sm:inline-flex"
             >
               Analyze a brief
               <span className="text-[11px] text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-primary">
                 →
               </span>
-            </Link>
+            </button>
 
             {user && (
               <button
