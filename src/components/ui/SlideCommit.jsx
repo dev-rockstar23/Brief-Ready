@@ -40,9 +40,16 @@ export default function SlideCommit({
   }, []);
 
   // ── sync done state with isActive prop ─────────────────────────────────────
+  // Only snap to end when isActive transitions false→true.
+  // When the slider auto-resets visually, done becomes false but isActive stays
+  // true — we must NOT re-snap in that case, hence the ref guard.
+  const prevIsActiveRef = useRef(false);
   useEffect(() => {
-    if (isActive && !done) {
-      // Parent activated us programmatically — snap handle to end
+    const wasActive = prevIsActiveRef.current;
+    prevIsActiveRef.current = isActive;
+
+    if (isActive && !wasActive) {
+      // Parent just activated us — snap handle to end
       setDone(true);
       animate(dragX, trackWidthRef.current || 200, {
         type: "spring",
@@ -52,7 +59,7 @@ export default function SlideCommit({
     }
 
     if (!isActive && done) {
-      // Parent reset us — animate handle back, then clear done state
+      // Parent reset us externally — animate back and clear done
       animate(dragX, 0, {
         type: "spring",
         stiffness: 300,
@@ -62,20 +69,20 @@ export default function SlideCommit({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isActive]);
 
-  // ── auto-reset after delay ──────────────────────────────────────────────────
+  // ── auto-reset after delay (visual only — does NOT change isActive/activeType) ──
   useEffect(() => {
     if (!done || autoResetDelay <= 0) return;
 
     autoResetTimerRef.current = setTimeout(() => {
-      // 1. Animate handle back first
+      // Animate handle back to start position
       animate(dragX, 0, {
         type: "spring",
         stiffness: 300,
         damping: 28,
       }).then(() => {
-        // 2. Clear done class only after handle is back
+        // Clear the done visual state so the slider looks idle again
         setDone(false);
-        // 3. Tell parent so it can set isActive=false without triggering a re-animate
+        // Notify parent if it wants to know (optional — questions page doesn't use this)
         onReset?.();
       });
     }, autoResetDelay);

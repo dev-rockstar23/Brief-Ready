@@ -61,12 +61,6 @@ function QuestionsPage() {
     setSearch("");
   }
 
-  function handleSlideReset(projectTypeValue) {
-    // Called by SlideCommit after it finishes animating back — only reset if
-    // this slider is still the active one (user hasn't switched in the meantime)
-    setActiveType((current) => (current === projectTypeValue ? null : current));
-  }
-
   return (
     <AppShell
       eyebrow="Ask better"
@@ -91,7 +85,6 @@ function QuestionsPage() {
               doneLabel="Opened"
               isActive={activeType === projectType.value}
               onCommit={() => handleSlideCommit(projectType.value)}
-              onReset={() => handleSlideReset(projectType.value)}
             />
           ))}
         </div>
