@@ -32,8 +32,11 @@ export const Route = createRootRouteWithContext()({
       { name: "robots", content: "index, follow" },
       { name: "language", content: "English" },
       { name: "revisit-after", content: "7 days" },
+      // Canonical URL
+      { property: "og:url", content: "https://briefready.base44.app" },
     ],
     links: [
+      { rel: "canonical", href: "https://briefready.base44.app" },
       { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16.png" },
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32.png" },
       { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
@@ -67,9 +70,31 @@ function RootComponent() {
 }
 
 function RootDocument({ children }) {
+  const jsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Brief Ready",
+    "url": "https://briefready.base44.app",
+    "description": "Transform vague client messages into verified project scopes with AI-powered analysis. Get instant risk scores, requirements extraction, and actionable questions.",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Web",
+    "offers": { "@type": "Offer", "price": "0" },
+    "featureList": [
+      "AI-powered brief analysis",
+      "Risk assessment and scoring",
+      "Requirements extraction",
+      "Clarifying questions generation",
+      "Project scope verification"
+    ],
+    "keywords": "project brief analysis, scope verification, risk assessment, AI brief analyzer"
+  });
+
   return (
     <html lang="en">
-      <head><HeadContent /></head>
+      <head>
+        <HeadContent />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      </head>
       <body data-react-root>
         {children}
         <Toaster theme="dark" richColors position="bottom-right" />

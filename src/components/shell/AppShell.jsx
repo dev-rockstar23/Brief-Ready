@@ -110,16 +110,91 @@ export default function AppShell({ eyebrow, title, description, actions, childre
       <AuroraBackground />
       <CommandPalette open={commandPaletteOpen} setOpen={setCommandPaletteOpen} />
 
+      {/* ── AppShell styles: logo + liquid nav transition ── */}
+      <style>{`
+        /* ── Pricedown wordmark sweep (same as SiteHeader) ── */
+        @keyframes app-brand-sweep {
+          0%   { background-position: -200% center; }
+          100% { background-position: 200% center;  }
+        }
+        .app-wordmark-gradient {
+          background: linear-gradient(
+            105deg,
+            #f4f1ec 0%, #f4f1ec 30%,
+            #ff780a 44%, #fff8f0 50%,
+            #ff780a 56%, #f4f1ec 70%, #f4f1ec 100%
+          );
+          background-size: 200% auto;
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          background-clip: text;
+          animation: app-brand-sweep 3.6s linear infinite;
+        }
+
+        /* ── 4-block logo (same as SiteHeader) ── */
+        .app-logo-block {
+          transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1),
+                      background-color 0.22s ease;
+        }
+        .app-logo-grid:hover .app-logo-block--tl { transform: translate(-3px, -3px); background-color: #ff780a; }
+        .app-logo-grid:hover .app-logo-block--tr { transform: translate( 3px, -3px); background-color: rgba(255,255,255,0.75); }
+        .app-logo-grid:hover .app-logo-block--bl { transform: translate(-3px,  3px); background-color: rgba(255,255,255,0.75); }
+        .app-logo-grid:hover .app-logo-block--br { transform: translate( 3px,  3px); background-color: #ff780a; }
+
+        /* ── Liquid nav pill transition ── */
+        /* When the active nav link is activated it fires a liquid ripple:
+           an orange→gold gradient strip sweeps left-to-right twice, like
+           liquid pouring from one container into the next, then fades out. */
+        @keyframes nav-liquid-pour {
+          0%   { transform: translateX(-110%) skewX(-12deg); opacity: 0; }
+          10%  { opacity: 1; }
+          45%  { transform: translateX(110%) skewX(-12deg); opacity: 0.9; }
+          55%  { transform: translateX(-110%) skewX(-12deg); opacity: 0.8; }
+          90%  { transform: translateX(110%) skewX(-12deg); opacity: 0.6; }
+          100% { transform: translateX(200%) skewX(-12deg); opacity: 0; }
+        }
+        .nav-liquid-link {
+          position: relative;
+          overflow: hidden;
+        }
+        .nav-liquid-active::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(
+            90deg,
+            transparent 0%,
+            rgba(255, 120, 10, 0.55) 20%,
+            rgba(255, 200, 50, 0.7) 50%,
+            rgba(255, 120, 10, 0.55) 80%,
+            transparent 100%
+          );
+          border-radius: inherit;
+          animation: nav-liquid-pour 0.9s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+          pointer-events: none;
+          z-index: 1;
+        }
+        .nav-liquid-link span,
+        .nav-liquid-link {
+          position: relative;
+          z-index: 2;
+        }
+      `}</style>
+
       <header className="glass-nav sticky top-0 z-40">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-5">
           <Link to="/" className="group flex shrink-0 items-center gap-2.5">
-            <span className="relative grid h-7 w-7 grid-cols-2 gap-[3px]">
-              <span className="rounded-[3px] bg-white/25 transition-colors group-hover:bg-primary" />
-              <span className="rounded-[3px] bg-white/25 transition-colors duration-200 group-hover:bg-white/70" />
-              <span className="rounded-[3px] bg-white/25 transition-colors duration-300 group-hover:bg-white/70" />
-              <span className="rounded-[3px] bg-primary" />
+            {/* 4-block animated logo — matches SiteHeader */}
+            <span className="app-logo-grid relative grid h-7 w-7 grid-cols-2 gap-[3px]" aria-hidden="true">
+              <span className="app-logo-block app-logo-block--tl rounded-[3px] bg-primary/70" />
+              <span className="app-logo-block app-logo-block--tr rounded-[3px] bg-white/30" />
+              <span className="app-logo-block app-logo-block--bl rounded-[3px] bg-white/30" />
+              <span className="app-logo-block app-logo-block--br rounded-[3px] bg-primary" />
             </span>
-            <span className="font-heading text-[17px] font-semibold tracking-tight">BriefReady</span>
+            {/* Pricedown animated wordmark — matches SiteHeader */}
+            <span className="app-wordmark-gradient font-pricedown text-[18px] font-black tracking-tight">
+              Brief Ready
+            </span>
           </Link>
 
           <nav className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
@@ -130,9 +205,9 @@ export default function AppShell({ eyebrow, title, description, actions, childre
                   key={item.to}
                   to={item.to}
                   className={cn(
-                    "whitespace-nowrap rounded-full px-2.5 py-2 text-[12.5px] transition-colors",
+                    "nav-liquid-link whitespace-nowrap rounded-full px-2.5 py-2 text-[12.5px] transition-colors",
                     active
-                      ? "bg-white/[0.09] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                      ? "nav-liquid-active bg-white/[0.09] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
