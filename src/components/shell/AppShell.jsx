@@ -19,103 +19,174 @@ function initials(user) {
 }
 
 // ── LiquidNav ────────────────────────────────────────────────────────────────
-// A single blob that physically morphs:
-//   pill shape → collapses into a circle → travels → expands back into pill
-// Rendered as a position:absolute element inside the nav container.
+// Active pill indicator with two effects:
+//   1. SHAPE: Pill shatters into 3 small oval drops → drops travel → reassemble
+//   2. TEXT: On landing, orange+gold strips sweep through the active text twice
 
 function LiquidNav({ pathname }) {
-  const navRef = useRef(null);
-  const blobRef = useRef(null);
+  const wrapRef = useRef(null);
+  const pillRef = useRef(null);           // the main sliding pill
+  const dropsRef = useRef([]);            // 3 satellite drop spans
   const linkRefs = useRef({});
   const prevPathRef = useRef(null);
+  const shimmerTimerRef = useRef(null);
+  const [shimmerActive, setShimmerActive] = useState(false);
 
-  // Register each link ref
   const setLinkRef = (to) => (el) => { linkRefs.current[to] = el; };
 
-  // Measure a nav link's rect relative to the nav container
   const getRect = (to) => {
     const link = linkRefs.current[to];
-    const nav = navRef.current;
-    if (!link || !nav) return null;
+    const wrap = wrapRef.current;
+    if (!link || !wrap) return null;
     const lr = link.getBoundingClientRect();
-    const nr = nav.getBoundingClientRect();
-    return { left: lr.left - nr.left, width: lr.width, height: lr.height, top: lr.top - nr.top };
+    const nr = wrap.getBoundingClientRect();
+    return { left: lr.left - nr.left, top: lr.top - nr.top, width: lr.width, height: lr.height };
   };
 
-  // Apply geometry to blob directly (no transition — we drive it in JS)
-  const applyBlob = (left, top, width, height, borderRadius) => {
-    const b = blobRef.current;
-    if (!b) return;
-    b.style.left = `${left}px`;
-    b.style.top = `${top}px`;
-    b.style.width = `${width}px`;
-    b.style.height = `${height}px`;
-    b.style.borderRadius = borderRadius;
+  const setDrop = (el, x, y, w, h, opacity, transition) => {
+    if (!el) return;
+    el.style.transition = transition || "none";
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.width = `${w}px`;
+    el.style.height = `${h}px`;
+    el.style.opacity = String(opacity);
   };
 
   useEffect(() => {
-    const blob = blobRef.current;
-    if (!blob) return;
+    const pill = pillRef.current;
+    const drops = dropsRef.current;
+    if (!pill) return;
 
-    const activeRect = getRect(pathname);
-    if (!activeRect) return;
+    const toRect = getRect(pathname);
+    if (!toRect) return;
 
     const prev = prevPathRef.current;
     prevPathRef.current = pathname;
 
-    // First render — snap into place with no animation
+    // ── First load: snap, no animation ──────────────────────────────────────
     if (!prev || prev === pathname) {
-      blob.style.transition = "none";
-      applyBlob(
-        activeRect.left, activeRect.top,
-        activeRect.width, activeRect.height,
-        "999px"
-      );
-      blob.style.opacity = "1";
+      pill.style.transition = "none";
+      pill.style.left = `${toRect.left}px`;
+      pill.style.top = `${toRect.top}px`;
+      pill.style.width = `${toRect.width}px`;
+      pill.style.height = `${toRect.height}px`;
+      pill.style.borderRadius = "999px";
+      pill.style.opacity = "1";
+      drops.forEach((d) => { if (d) d.style.opacity = "0"; });
       return;
     }
 
-    const fromRect = getRect(prev) || activeRect;
-    const h = activeRect.height;
+    const fromRect = getRect(prev) || toRect;
+    const h = fromRect.height;
+    const fromCx = fromRect.left + fromRect.width / 2;
+    const toCx = toRect.left + toRect.width / 2;
+    const midX = (fromCx + toCx) / 2;
+    const cy = fromRect.top + h / 2;
+    const goingRight = toCx > fromCx;
 
-    // ── Phase 1: collapse current pill → small circle (110ms) ──────────────
-    blob.style.transition = "left 0.11s ease-in, top 0.11s ease-in, width 0.11s ease-in, height 0.11s ease-in, border-radius 0.11s ease-in";
-    const collapseX = fromRect.left + fromRect.width / 2 - h / 2;
-    applyBlob(collapseX, fromRect.top, h, h, "50%");
+    // ── Phase 1 (0–130ms): main pill collapses to small circle ──────────────
+    const spring = "cubic-bezier(0.34, 1.56, 0.64, 1)";
+    pill.style.transition = `left 0.13s ease-in, width 0.13s ease-in, height 0.13s ease-in, border-radius 0.13s ease-in, top 0.13s ease-in`;
+    pill.style.left = `${fromCx - h * 0.4}px`;
+    pill.style.width = `${h * 0.8}px`;
+    pill.style.height = `${h * 0.8}px`;
+    pill.style.top = `${fromRect.top + h * 0.1}px`;
+    pill.style.borderRadius = "50%";
 
-    // ── Phase 2: travel to target as a circle (280ms spring) ───────────────
-    const travelDelay = 120;
-    const targetX = activeRect.left + activeRect.width / 2 - h / 2;
+    // Show 3 satellite drops scattered around the mid-point
+    // Drop positions: left of mid, centre-below, right of mid
+    const dropConfigs = [
+      { dx: goingRight ? -24 : 24, dy: 6,  w: h * 0.45, h: h * 0.55 },
+      { dx: 0,                     dy: 10, w: h * 0.6,  h: h * 0.5  },
+      { dx: goingRight ? 20 : -20, dy: 5,  w: h * 0.38, h: h * 0.5  },
+    ];
+    drops.forEach((d, i) => {
+      const cfg = dropConfigs[i];
+      if (!d || !cfg) return;
+      d.style.transition = "none";
+      d.style.left = `${fromCx - cfg.w / 2 + cfg.dx * 0.3}px`;
+      d.style.top = `${cy - cfg.h / 2 + cfg.dy * 0.3}px`;
+      d.style.width = `${cfg.w}px`;
+      d.style.height = `${cfg.h}px`;
+      d.style.opacity = "0";
+      d.style.borderRadius = "50%";
+    });
+
+    // ── Phase 2 (130–280ms): drops appear + scatter toward midpoint ─────────
     setTimeout(() => {
-      blob.style.transition = "left 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.28s cubic-bezier(0.34, 1.56, 0.64, 1)";
-      blob.style.left = `${targetX}px`;
-      blob.style.top = `${activeRect.top}px`;
-    }, travelDelay);
+      drops.forEach((d, i) => {
+        const cfg = dropConfigs[i];
+        if (!d || !cfg) return;
+        d.style.transition = `left 0.15s ${spring}, top 0.15s ${spring}, opacity 0.1s ease`;
+        d.style.left = `${midX - cfg.w / 2 + cfg.dx}px`;
+        d.style.top = `${cy - cfg.h / 2 + cfg.dy}px`;
+        d.style.opacity = "0.75";
+      });
+    }, 100);
 
-    // ── Phase 3: expand back into pill shape (160ms) ────────────────────────
-    const expandDelay = travelDelay + 260;
+    // ── Phase 3 (280–460ms): drops + pill travel to target ──────────────────
     setTimeout(() => {
-      blob.style.transition = "left 0.16s ease-out, width 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-radius 0.18s ease-out";
-      blob.style.left = `${activeRect.left}px`;
-      blob.style.width = `${activeRect.width}px`;
-      blob.style.borderRadius = "999px";
-    }, expandDelay);
+      const easeTravel = "0.18s cubic-bezier(0.4, 0, 0.6, 1)";
+      pill.style.transition = `left ${easeTravel}, top ${easeTravel}`;
+      pill.style.left = `${toCx - h * 0.4}px`;
+      pill.style.top = `${toRect.top + h * 0.1}px`;
 
-    // ── Phase 4: orange→gold shimmer flash ─────────────────────────────────
+      drops.forEach((d, i) => {
+        const cfg = dropConfigs[i];
+        if (!d || !cfg) return;
+        d.style.transition = `left 0.18s ${spring}, top 0.18s ${spring}, opacity 0.12s ease`;
+        d.style.left = `${toCx - cfg.w / 2 + cfg.dx}px`;
+        d.style.top = `${toRect.top + toRect.height / 2 - cfg.h / 2 + cfg.dy}px`;
+        d.style.opacity = "0.6";
+      });
+    }, 280);
+
+    // ── Phase 4 (460–600ms): drops converge into pill, pill expands ─────────
     setTimeout(() => {
-      blob.classList.add("blob-flash");
-      setTimeout(() => blob.classList.remove("blob-flash"), 500);
-    }, expandDelay + 100);
+      const absorb = `0.14s ${spring}`;
+      drops.forEach((d) => {
+        if (!d) return;
+        d.style.transition = `left ${absorb}, top ${absorb}, width ${absorb}, height ${absorb}, opacity 0.12s ease`;
+        d.style.left = `${toCx - h * 0.3}px`;
+        d.style.top = `${toRect.top + h * 0.2}px`;
+        d.style.width = `${h * 0.6}px`;
+        d.style.height = `${h * 0.6}px`;
+        d.style.opacity = "0";
+      });
+      pill.style.transition = `left 0.15s ${spring}, top 0.15s ${spring}, width 0.15s ${spring}, height 0.15s ${spring}, border-radius 0.15s ${spring}`;
+      pill.style.left = `${toRect.left}px`;
+      pill.style.top = `${toRect.top}px`;
+      pill.style.width = `${toRect.width}px`;
+      pill.style.height = `${toRect.height}px`;
+      pill.style.borderRadius = "999px";
+    }, 460);
+
+    // ── Phase 5 (620ms): orange+gold strip sweeps through active TEXT twice ──
+    if (shimmerTimerRef.current) clearTimeout(shimmerTimerRef.current);
+    shimmerTimerRef.current = setTimeout(() => {
+      setShimmerActive(true);
+      setTimeout(() => setShimmerActive(false), 900);
+    }, 580);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
   return (
-    <div ref={navRef} className="liquid-nav-wrap">
-      {/* The morphing blob */}
-      <span ref={blobRef} className="liquid-blob" aria-hidden="true" />
+    <div ref={wrapRef} className="liquid-nav-wrap">
+      {/* Main pill that morphs */}
+      <span ref={pillRef} className="liquid-pill" aria-hidden="true" />
+      {/* 3 satellite drop elements */}
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          ref={(el) => { dropsRef.current[i] = el; }}
+          className="liquid-drop-sat"
+          aria-hidden="true"
+        />
+      ))}
 
-      {/* Nav links — text sits above the blob via z-index */}
+      {/* Nav links */}
       {NAV.map((item) => {
         const active = pathname === item.to;
         return (
@@ -126,6 +197,7 @@ function LiquidNav({ pathname }) {
             className={cn(
               "liquid-nav-link",
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+              active && shimmerActive ? "text-shimmer" : "",
             )}
           >
             {item.label}
@@ -223,43 +295,29 @@ export default function AppShell({ eyebrow, title, description, actions, childre
           overflow-x: auto;
         }
 
-        /* The single morphing blob — resting = glass pill, same as original nav */
-        .liquid-blob {
+        /* Main pill — glass, same as original active nav */
+        .liquid-pill {
           position: absolute;
-          top: 0;
-          left: 0;
           pointer-events: none;
           z-index: 0;
           border-radius: 999px;
           opacity: 0;
-          /* Glass pill — matches original active nav style */
           background: rgba(255, 255, 255, 0.09);
-          box-shadow:
-            inset 0 1px 0 rgba(255, 255, 255, 0.14),
-            0 1px 3px rgba(0, 0, 0, 0.12);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
         }
 
-        /* Orange+gold shimmer strips sweep left→right TWICE on landing */
-        @keyframes blob-flash-anim {
-          /* strip 1 enters from left */
-          0%   { background: rgba(255,255,255,0.09); }
-          8%   { background: linear-gradient(90deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.09) 15%, rgba(255,160,30,0.7) 30%, rgba(255,210,70,0.85) 45%, rgba(255,160,30,0.7) 60%, rgba(255,255,255,0.09) 75%); }
-          /* strip 1 exits right, strip 2 enters from left */
-          30%  { background: linear-gradient(90deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.09) 55%, rgba(255,140,20,0.65) 70%, rgba(255,200,60,0.8) 82%, rgba(255,140,20,0.65) 92%, rgba(255,255,255,0.09) 100%); }
-          /* strip 2 sweeps through */
-          55%  { background: linear-gradient(90deg, rgba(255,140,20,0.6) 0%, rgba(255,200,60,0.75) 15%, rgba(255,140,20,0.6) 30%, rgba(255,255,255,0.09) 45%); }
-          /* strip 2 exits, return to glass */
-          80%  { background: rgba(255,255,255,0.09); }
-          100% { background: rgba(255,255,255,0.09); }
-        }
-        .liquid-blob.blob-flash {
-          animation: blob-flash-anim 0.72s ease forwards;
-          box-shadow:
-            inset 0 1px 0 rgba(255, 255, 255, 0.14),
-            0 1px 3px rgba(0, 0, 0, 0.12);
+        /* 3 satellite drop elements — same glass style, oval shaped */
+        .liquid-drop-sat {
+          position: absolute;
+          pointer-events: none;
+          z-index: 0;
+          opacity: 0;
+          border-radius: 50%;
+          background: rgba(255, 255, 255, 0.13);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
         }
 
-        /* Nav link text above the blob */
+        /* Nav link text above everything */
         .liquid-nav-link {
           position: relative;
           z-index: 10;
@@ -269,6 +327,32 @@ export default function AppShell({ eyebrow, title, description, actions, childre
           font-size: 12.5px;
           transition: color 0.2s ease;
           text-decoration: none;
+          overflow: hidden;
+        }
+
+        /* ── Orange+gold strip sweeps through TEXT twice on landing ── */
+        /* Done with background-clip:text so it only colours the letters */
+        @keyframes text-shimmer-sweep {
+          0%   { background-position: 200% center; }
+          100% { background-position: -200% center; }
+        }
+        .text-shimmer {
+          background: linear-gradient(
+            90deg,
+            #ffffff 0%,
+            #ffffff 20%,
+            #ff9a2e 35%,
+            #ffd060 50%,
+            #ff9a2e 65%,
+            #ffffff 80%,
+            #ffffff 100%
+          );
+          background-size: 300% auto;
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          background-clip: text;
+          /* 2 full sweeps in 900ms */
+          animation: text-shimmer-sweep 0.45s linear 2;
         }
       `}</style>
 
