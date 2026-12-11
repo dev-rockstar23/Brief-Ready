@@ -66,16 +66,19 @@ function RootComponent() {
         <Outlet />
         <PageTransition />
       </AuthProvider>
-      {/* Custom cursor — orange brackets, white dot, works on all pages */}
+      {/* Custom cursor — orange brackets, white dot, locks onto all interactive elements */}
       <TargetCursor
         spinDuration={2}
         hideDefaultCursor
         parallaxOn
         cursorColor="#ff6b35"
+        targetSelector="a, button, [role='button'], input, textarea, select, label, .cursor-target"
         dotSize={4}
         size={36}
         cornerSize={12}
         thickness={2.5}
+        padding={8}
+        matchRadius
         blendMode="normal"
       />
     </RootDocument>

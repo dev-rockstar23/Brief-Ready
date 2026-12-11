@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './TargetCursor.css';
@@ -18,7 +20,7 @@ const resolveElement = value => (value && 'current' in value ? value.current : v
 
 const TargetCursor = ({
   targetSelector = '.cursor-target',
-  cursorColor = '#ff6b35',
+  cursorColor = '#ffffff',
   cursorColorOnTarget,
   spinDuration = 2,
   hoverDuration = 0.2,
@@ -30,7 +32,7 @@ const TargetCursor = ({
   padding = 6,
   matchRadius = true,
   dotSize = 4,
-  blendMode = 'normal',
+  blendMode = 'difference',
   showLabel = true,
   clickEffect = true,
   container
@@ -298,7 +300,7 @@ const TargetCursor = ({
       {CORNER_ANGLES.map((angle, i) => (
         <span
           key={angle}
-          ref={el => { cornerRefs.current[i] = el; }}
+          ref={element => { cornerRefs.current[i] = element; }}
           className="target-cursor__corner"
         />
       ))}

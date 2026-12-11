@@ -11,7 +11,8 @@
   left: 0;
   box-sizing: border-box;
   border-style: solid;
-  border-color: var(--target-cursor-color, #ff6b35);
+  /* Orange brackets — overrides the CSS variable */
+  border-color: #ff6b35;
   transform-origin: 0 0;
   will-change: transform;
 }
@@ -21,6 +22,7 @@
   top: 0;
   left: 0;
   border-radius: 50%;
+  /* White dot — always white, ignores variable */
   background: #ffffff;
   will-change: transform;
 }
@@ -29,7 +31,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  color: var(--target-cursor-color, #ff6b35);
+  color: #ff6b35;
   font-size: 12px;
   font-weight: 500;
   line-height: 1;
