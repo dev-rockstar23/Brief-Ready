@@ -593,11 +593,5 @@ export const AntiReverse = {
   lockDown: escalateResponse,
 };
 
-// Auto-initialize on load
-if (typeof window !== "undefined") {
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initAntiReverseEngineering);
-  } else {
-    initAntiReverseEngineering();
-  }
-}
+// Auto-initialize is intentionally disabled — call initAntiReverseEngineering()
+// manually from a client-side useEffect to avoid SSR crashes.

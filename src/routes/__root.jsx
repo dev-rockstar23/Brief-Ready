@@ -8,7 +8,6 @@ import PageTransition from "@/components/PageTransition";
 import TargetCursor from "@/components/ui/TargetCursor";
 import { ChatBot } from "@/components/ChatBot";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
-import { initAntiReverseEngineering } from "@/lib/anti-reverse";
 import { CSP_POLICY } from "@/lib/security";
 
 export const Route = createRootRouteWithContext()({
@@ -74,7 +73,10 @@ function RootComponent() {
 
   // Initialize anti-reverse engineering protection + devtools detection
   useEffect(() => {
-    initAntiReverseEngineering();
+    // Dynamic import ensures this NEVER runs during SSR
+    import("@/lib/anti-reverse").then(({ initAntiReverseEngineering }) => {
+      initAntiReverseEngineering();
+    });
     console.warn("⚠️ BriefReady — Unauthorized access is prohibited. All access is logged.");
     const checkDevtools = () => {
       if (window.outerWidth - window.innerWidth > 160 || window.outerHeight - window.innerHeight > 160) {
