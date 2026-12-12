@@ -40,6 +40,21 @@
   animation: dot-breath 3s ease-in-out infinite;
 }
 
+/* ── Orange+white gradient for page headings ─────────────────────────────── */
+.heading-gradient {
+  background: linear-gradient(
+    105deg,
+    #f4f1ec 0%, #f4f1ec 25%,
+    #ff780a 45%, #fff8f0 55%,
+    #ff780a 65%, #f4f1ec 80%, #f4f1ec 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: app-brand-sweep 4s linear infinite;
+}
+
 @layer base {
   :root {
     --background: 240 8% 4%;

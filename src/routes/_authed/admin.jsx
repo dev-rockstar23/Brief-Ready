@@ -46,7 +46,7 @@ function AdminPage() {
   return (
     <AppShell
       eyebrow="Security"
-      title="Admin Security Panel"
+      title={<span className="heading-gradient">Admin Security Panel</span>}
       description="Traffic analytics, visitor logs, and threat detection for BriefReady."
       actions={
         <button

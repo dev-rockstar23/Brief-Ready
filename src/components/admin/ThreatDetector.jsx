@@ -42,7 +42,8 @@ export default function ThreatDetector() {
         <button
           type="button"
           onClick={refresh}
-          className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-primary"
+          className="flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[11px] font-medium text-white transition-all hover:opacity-90"
+          style={{ background: 'linear-gradient(135deg, #ff780a 0%, #d94d1a 100%)', boxShadow: '0 2px 10px rgba(255,120,10,0.3)', border: '1px solid rgba(255,255,255,0.15)' }}
         >
           <RefreshCw className="h-3 w-3" />
           Refresh
