@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { ShieldAlert, RefreshCw } from "lucide-react";
 import { detectThreats } from "@/lib/adminTracking";
 
-const BOT_PATTERNS = ["curl", "python", "scrapy", "wget", "go-http", "bot", "crawler", "spider", "phantom", "headless"];
+const BOT_PATTERNS = ["curl", "python", "scrapy", "wget", "go-http", "bot", "crawler", "spider", "phantom", "headless", "selenium", "puppeteer", "playwright", "webdriver"];
 
 function SeverityBadge({ severity }) {
   const styles = {
@@ -19,10 +19,20 @@ function SeverityBadge({ severity }) {
 
 export default function ThreatDetector() {
   const [threats, setThreats] = useState([]);
+  const [loading, setLoading] = useState(false);
 
-  function refresh() {
-    setThreats(detectThreats());
-  }
+  const refresh = async () => {
+    setLoading(true);
+    try {
+      const data = await detectThreats();
+      setThreats(data);
+    } catch (err) {
+      console.error("[ThreatDetector] Failed to detect threats:", err);
+      setThreats([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     refresh();
@@ -42,15 +52,20 @@ export default function ThreatDetector() {
         <button
           type="button"
           onClick={refresh}
-          className="flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[11px] font-medium text-white transition-all hover:opacity-90"
+          disabled={loading}
+          className="flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[11px] font-medium text-white transition-all hover:opacity-90 disabled:opacity-50"
           style={{ background: 'linear-gradient(135deg, #ff780a 0%, #d94d1a 100%)', boxShadow: '0 2px 10px rgba(255,120,10,0.3)', border: '1px solid rgba(255,255,255,0.15)' }}
         >
-          <RefreshCw className="h-3 w-3" />
+          <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
           Refresh
         </button>
       </div>
 
-      {threats.length === 0 ? (
+      {loading ? (
+        <div className="flex items-center justify-center py-8">
+          <RefreshCw className="h-6 w-6 animate-spin text-primary" />
+        </div>
+      ) : threats.length === 0 ? (
         <div className="flex items-center gap-3 rounded-2xl border border-green-500/20 bg-green-500/[0.06] px-4 py-4">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-500/15">
             <ShieldAlert className="h-4 w-4 text-green-400" />

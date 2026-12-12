@@ -24,9 +24,17 @@ export default function TrafficPanel() {
   const [stats, setStats] = useState(null);
 
   useEffect(() => {
-    setStats(getTrafficStats());
-    const interval = setInterval(() => setStats(getTrafficStats()), 30000);
-    return () => clearInterval(interval);
+    let mounted = true;
+    async function load() {
+      const data = await getTrafficStats();
+      if (mounted) setStats(data);
+    }
+    load();
+    const interval = setInterval(load, 30000);
+    return () => {
+      mounted = false;
+      clearInterval(interval);
+    };
   }, []);
 
   if (!stats) return null;

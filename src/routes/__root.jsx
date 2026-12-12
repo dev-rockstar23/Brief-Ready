@@ -1,4 +1,4 @@
-﻿import { createRootRouteWithContext, HeadContent, Outlet, Scripts, ScrollRestoration } from "@tanstack/react-router";
+﻿import { createRootRouteWithContext, HeadContent, Outlet, Scripts, ScrollRestoration, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { Toaster, toast } from "sonner";
 import { AuthProvider } from "@/lib/AuthContext";
@@ -8,6 +8,8 @@ import PageTransition from "@/components/PageTransition";
 import TargetCursor from "@/components/ui/TargetCursor";
 import { ChatBot } from "@/components/ChatBot";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
+import { initAntiReverseEngineering } from "@/lib/anti-reverse";
+import { CSP_POLICY } from "@/lib/security";
 
 export const Route = createRootRouteWithContext()({
   head: () => ({
@@ -19,6 +21,13 @@ export const Route = createRootRouteWithContext()({
       { name: "keywords", content: "project brief analysis, client requirements, scope verification, risk assessment, AI brief analyzer, project scoping tool, requirements extraction, stakeholder questions, project planning, brief validation, scope clarity, client communication" },
       { name: "author", content: "Brief Ready" },
       { name: "theme-color", content: "#ff6b35" },
+      // Security headers via meta tags (defense in depth)
+      { httpEquiv: "Content-Security-Policy", content: CSP_POLICY },
+      { httpEquiv: "X-Content-Type-Options", content: "nosniff" },
+      { httpEquiv: "X-Frame-Options", content: "DENY" },
+      { httpEquiv: "X-XSS-Protection", content: "1; mode=block" },
+      { httpEquiv: "Referrer-Policy", content: "strict-origin-when-cross-origin" },
+      { httpEquiv: "Permissions-Policy", content: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), accelerometer=(), gyroscope=()" },
       // Open Graph
       { property: "og:title", content: "Brief Ready — AI-Powered Project Brief Analysis" },
       { property: "og:description", content: "Turn vague client messages into verified project scopes. AI-powered analysis, risk scoring, and actionable questions." },
@@ -61,22 +70,45 @@ export const Route = createRootRouteWithContext()({
 
 function RootComponent() {
   useKeyboardShortcuts();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
 
+  // Initialize anti-reverse engineering protection + devtools detection
   useEffect(() => {
-    // Anti-reverse engineering deterrent
-    console.warn("⚠️ BriefReady — Unauthorized access to source code is prohibited. All access is logged.");
-    // Devtools detection
+    initAntiReverseEngineering();
+    console.warn("⚠️ BriefReady — Unauthorized access is prohibited. All access is logged.");
     const checkDevtools = () => {
-      if (window.outerWidth - window.innerWidth > 160) {
-        toast.warning("Developer tools detected", {
-          description: "All access to this application is monitored and logged.",
-        });
+      if (window.outerWidth - window.innerWidth > 160 || window.outerHeight - window.innerHeight > 160) {
+        toast.warning("Developer tools detected", { description: "All access to this application is monitored and logged." });
       }
     };
     checkDevtools();
     window.addEventListener("resize", checkDevtools);
     return () => window.removeEventListener("resize", checkDevtools);
   }, []);
+
+  // Track every page navigation + log visitor IP
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    // Lazy import to avoid SSR issues
+    import("@/lib/adminTracking").then(({ trackPageView, logVisit }) => {
+      trackPageView(pathname);
+      // Fetch IP and log the visit (cached per session to avoid flooding)
+      const cacheKey = "br_ip_cache";
+      const cached = sessionStorage.getItem(cacheKey);
+      if (cached) {
+        logVisit(cached, pathname);
+      } else {
+        fetch("https://api.ipify.org?format=json")
+          .then((r) => r.json())
+          .then(({ ip }) => {
+            sessionStorage.setItem(cacheKey, ip);
+            logVisit(ip, pathname);
+          })
+          .catch(() => logVisit("unknown", pathname));
+      }
+    });
+  }, [pathname]);
 
   return (
     <RootDocument>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { RefreshCw } from "lucide-react";
 import { getVisits, logVisit } from "@/lib/adminTracking";
+import SpecularButton from "@/components/ui/SpecularButton";
 
 function parseBrowser(ua) {
   if (!ua) return "Unknown";
@@ -30,12 +31,12 @@ export default function VisitorLog() {
     try {
       const res = await fetch("https://api.ipify.org?format=json");
       const { ip } = await res.json();
-      logVisit(ip, typeof window !== "undefined" ? window.location.pathname : "/");
+      await logVisit(ip, typeof window !== "undefined" ? window.location.pathname : "/");
     } catch {
-      // If IP fetch fails, still log with unknown
-      logVisit("unknown", typeof window !== "undefined" ? window.location.pathname : "/");
+      await logVisit("unknown", typeof window !== "undefined" ? window.location.pathname : "/");
     }
-    setVisits(getVisits());
+    const data = await getVisits();
+    setVisits(data);
     setLoading(false);
   }, []);
 
@@ -47,16 +48,22 @@ export default function VisitorLog() {
     <div className="glass rounded-3xl p-5">
       <div className="mb-4 flex items-center justify-between">
         <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">Visitor Log</p>
-        <button
-          type="button"
+        <SpecularButton
+          size="sm"
+          radius={20}
+          tint="#ff6b35"
+          tintOpacity={0.08}
+          textColor="#ffffff"
+          lineColor="#ff9166"
+          baseColor="#d94d1a"
+          intensity={1.2}
+          idleIntensity={0.4}
           onClick={refresh}
           disabled={loading}
-          className="flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[11px] font-medium text-white transition-all hover:opacity-90 disabled:opacity-50"
-          style={{ background: 'linear-gradient(135deg, #ff780a 0%, #d94d1a 100%)', boxShadow: '0 2px 10px rgba(255,120,10,0.3)', border: '1px solid rgba(255,255,255,0.15)' }}
         >
           <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
           Refresh
-        </button>
+        </SpecularButton>
       </div>
 
       {loading ? (
@@ -66,14 +73,14 @@ export default function VisitorLog() {
       ) : visits.length === 0 ? (
         <p className="py-8 text-center text-[13px] text-muted-foreground">No visits logged yet.</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" style={{ maxHeight: '420px', overflowY: 'auto' }}>
           <table className="w-full text-[12px]">
-            <thead>
+            <thead className="sticky top-0 z-10" style={{ background: 'rgba(10,10,15,0.95)', backdropFilter: 'blur(8px)' }}>
               <tr className="border-b border-white/[0.07]">
-                <th className="pb-2 text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">IP</th>
-                <th className="pb-2 text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Time</th>
-                <th className="pb-2 text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Page</th>
-                <th className="pb-2 text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Browser</th>
+                <th className="pb-2 pt-1 text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">IP</th>
+                <th className="pb-2 pt-1 text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Time</th>
+                <th className="pb-2 pt-1 text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Page</th>
+                <th className="pb-2 pt-1 text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Browser</th>
               </tr>
             </thead>
             <tbody>

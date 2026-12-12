@@ -3,6 +3,14 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { computeRisk } from "@/lib/risk";
 import { PROJECT_TYPE_VALUES, projectTypeLabel } from "@/lib/projectTypes";
+import {
+  checkRateLimit,
+  sanitizeForPrompt,
+  auditLog,
+  AUDIT_EVENTS,
+  VALIDATION,
+  CONTROL_CHARS,
+} from "@/lib/security";
 
 const CATEGORIES = ["scope", "timeline", "budget", "audience", "technical", "content", "design", "success"];
 
@@ -17,12 +25,12 @@ const ANALYSIS_SCHEMA = {
       items: {
         type: "object",
         properties: {
-          title:    { type: "string" },
-          detail:   { type: "string" },
-          status:   { type: "string", enum: ["confirmed", "unclear", "missing"] },
+          title: { type: "string" },
+          detail: { type: "string" },
+          status: { type: "string", enum: ["confirmed", "unclear", "missing"] },
           category: { type: "string", enum: CATEGORIES },
-          why:      { type: "string" },
-          quotes:   { type: "array", items: { type: "string" } },
+          why: { type: "string" },
+          quotes: { type: "array", items: { type: "string" } },
         },
         required: ["title", "detail", "status", "category", "why", "quotes"],
       },
@@ -37,13 +45,13 @@ const BRIEF_SCHEMA = {
     brief: {
       type: "object",
       properties: {
-        overview:        { type: "string" },
-        goals:           { type: "array", items: { type: "string" } },
-        scope_in:        { type: "array", items: { type: "string" } },
-        scope_out:       { type: "array", items: { type: "string" } },
-        timeline:        { type: "string" },
-        budget:          { type: "string" },
-        assumptions:     { type: "array", items: { type: "string" } },
+        overview: { type: "string" },
+        goals: { type: "array", items: { type: "string" } },
+        scope_in: { type: "array", items: { type: "string" } },
+        scope_out: { type: "array", items: { type: "string" } },
+        timeline: { type: "string" },
+        budget: { type: "string" },
+        assumptions: { type: "array", items: { type: "string" } },
         success_metrics: { type: "array", items: { type: "string" } },
       },
       required: ["overview", "goals", "scope_in", "scope_out", "timeline", "budget", "assumptions", "success_metrics"],
@@ -62,7 +70,7 @@ const BRIEF_SCHEMA = {
         type: "object",
         properties: {
           question: { type: "string" },
-          why:      { type: "string" },
+          why: { type: "string" },
           priority: { type: "string", enum: ["high", "medium", "low"] },
         },
         required: ["question", "why", "priority"],
@@ -75,7 +83,7 @@ const BRIEF_SCHEMA = {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 const normalize = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
-const squash    = (v) => normalize(v).toLowerCase().replace(/['']/g, "'");
+const squash = (v) => normalize(v).toLowerCase().replace(/['']/g, "'");
 
 function verifyQuotes(message, quotes) {
   const haystack = squash(message);
@@ -85,7 +93,7 @@ function verifyQuotes(message, quotes) {
     .map((quote) => ({ quote, verified: haystack.includes(squash(quote)) }));
 }
 
-// ── OpenAI call ───────────────────────────────────────────────────────────────
+// ── AI Provider Calls ─────────────────────────────────────────────────────────
 
 async function callOpenAI(prompt, schema) {
   const apiKey = process.env.OPENAI_API_KEY;
@@ -119,10 +127,6 @@ async function callOpenAI(prompt, schema) {
   return typeof content === "string" ? JSON.parse(content) : content;
 }
 
-// ── Gemini call ───────────────────────────────────────────────────────────────
-// Gemini 1.5 Flash — fast, free tier, good for structured JSON.
-// We ask it to return JSON by injecting instructions and using responseMimeType.
-
 async function callGemini(prompt, schema) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY not set");
@@ -155,12 +159,9 @@ async function callGemini(prompt, schema) {
   const json = await res.json();
   const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) throw new Error("Empty response from Gemini");
-  // Strip any accidental markdown fences
   const clean = text.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim();
   return JSON.parse(clean);
 }
-
-// ── Dual-AI router: OpenAI first, Gemini fallback ─────────────────────────────
 
 async function callAI(prompt, schema) {
   try {
@@ -177,17 +178,33 @@ async function callAI(prompt, schema) {
   }
 }
 
-// ── Server functions ──────────────────────────────────────────────────────────
+// ── Server Functions ──────────────────────────────────────────────────────────
 
 export const analyzeClientBrief = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(
     z.object({
-      message:     z.string().min(20).max(8000),
+      message: z.string().min(20).max(8000).refine(v => !CONTROL_CHARS.test(v), "Invalid characters"),
       projectType: z.enum(PROJECT_TYPE_VALUES),
     }),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const userId = context.user?.id ?? "anonymous";
+    const startTime = Date.now();
+
+    // Rate limiting
+    checkRateLimit(userId, "analyzeClientBrief");
+
+    // Sanitize input for prompt injection
+    const { sanitized: sanitizedMessage, injectionDetected } = sanitizeForPrompt(data.message);
+    if (injectionDetected) {
+      await auditLog(AUDIT_EVENTS.PROMPT_INJECTION_ATTEMPT, context, {
+        projectType: data.projectType,
+        originalLength: data.message.length,
+        sanitizedLength: sanitizedMessage.length,
+      });
+    }
+
     const label = projectTypeLabel(data.projectType);
 
     const prompt = `You are a senior digital agency project manager. You turn vague client messages into verified requirements.
@@ -195,7 +212,7 @@ export const analyzeClientBrief = createServerFn({ method: "POST" })
 PROJECT TYPE: ${label}
 CLIENT MESSAGE (verbatim, between the markers):
 <<<MESSAGE
-${data.message}
+${sanitizedMessage}
 MESSAGE>>>
 
 Extract between 6 and 11 requirements this project must satisfy.
@@ -229,12 +246,12 @@ Never repeat the same requirement twice. Order requirements confirmed first, the
         let status = ["confirmed", "unclear", "missing"].includes(r.status) ? r.status : "unclear";
         if (status !== "missing" && !hasEvidence) status = "unclear";
         return {
-          id:       `r${index + 1}`,
-          title:    normalize(r.title).slice(0, 160) || "Untitled requirement",
-          detail:   normalize(r.detail).slice(0, 600),
+          id: `r${index + 1}`,
+          title: normalize(r.title).slice(0, 160) || "Untitled requirement",
+          detail: normalize(r.detail).slice(0, 600),
           category: CATEGORIES.includes(r.category) ? r.category : "scope",
           status,
-          why:      normalize(r.why).slice(0, 400),
+          why: normalize(r.why).slice(0, 400),
           evidence: status === "missing" ? [] : evidence,
         };
       })
@@ -245,32 +262,58 @@ Never repeat the same requirement twice. Order requirements confirmed first, the
         return true;
       });
 
-    return {
-      summary:      normalize(parsed.summary).slice(0, 600),
+    const result = {
+      summary: normalize(parsed.summary).slice(0, 600),
       requirements,
-      risk:         computeRisk(data.message, requirements),
+      risk: computeRisk(data.message, requirements),
     };
+
+    // Audit log success
+    await auditLog(AUDIT_EVENTS.BRIEF_ANALYZED, context, {
+      projectType: data.projectType,
+      requirementsCount: requirements.length,
+      riskScore: result.risk?.score,
+      riskLevel: result.risk?.level,
+      injectionDetected,
+      durationMs: Date.now() - startTime,
+    });
+
+    return result;
   });
 
 export const generateProjectBrief = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(
     z.object({
-      message:     z.string().min(20).max(8000),
+      message: z.string().min(20).max(8000).refine(v => !CONTROL_CHARS.test(v), "Invalid characters"),
       projectType: z.enum(PROJECT_TYPE_VALUES),
       requirements: z
         .array(
           z.object({
-            title:    z.string().max(200),
-            detail:   z.string().max(700),
-            status:   z.enum(["confirmed", "unclear", "missing"]),
+            title: z.string().max(200),
+            detail: z.string().max(700),
+            status: z.enum(["confirmed", "unclear", "missing"]),
             category: z.string().max(40),
           }),
         )
         .max(20),
     }),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const userId = context.user?.id ?? "anonymous";
+    const startTime = Date.now();
+
+    checkRateLimit(userId, "generateProjectBrief");
+
+    const { sanitized: sanitizedMessage, injectionDetected } = sanitizeForPrompt(data.message);
+    if (injectionDetected) {
+      await auditLog(AUDIT_EVENTS.PROMPT_INJECTION_ATTEMPT, context, {
+        projectType: data.projectType,
+        originalLength: data.message.length,
+        sanitizedLength: sanitizedMessage.length,
+      });
+    }
+
     const label = projectTypeLabel(data.projectType);
     const list = data.requirements
       .map((r) => `- [${r.status}/${r.category}] ${r.title} — ${r.detail}`)
@@ -281,7 +324,7 @@ export const generateProjectBrief = createServerFn({ method: "POST" })
 PROJECT TYPE: ${label}
 CLIENT MESSAGE:
 <<<MESSAGE
-${data.message}
+${sanitizedMessage}
 MESSAGE>>>
 
 REVIEWED REQUIREMENTS (status / category — requirement):
@@ -303,33 +346,43 @@ Return JSON only.`;
 
     const parsed = await callAI(prompt, BRIEF_SCHEMA);
 
-    const clean    = (v) => normalize(v).slice(0, 2000);
+    const clean = (v) => normalize(v).slice(0, 2000);
     const cleanList = (v) =>
       (Array.isArray(v) ? v : []).map((x) => normalize(x).slice(0, 400)).filter(Boolean).slice(0, 10);
 
-    return {
+    const result = {
       brief: {
-        overview:        clean(parsed.brief?.overview),
-        goals:           cleanList(parsed.brief?.goals),
-        scope_in:        cleanList(parsed.brief?.scope_in),
-        scope_out:       cleanList(parsed.brief?.scope_out),
-        timeline:        clean(parsed.brief?.timeline),
-        budget:          clean(parsed.brief?.budget),
-        assumptions:     cleanList(parsed.brief?.assumptions),
+        overview: clean(parsed.brief?.overview),
+        goals: cleanList(parsed.brief?.goals),
+        scope_in: cleanList(parsed.brief?.scope_in),
+        scope_out: cleanList(parsed.brief?.scope_out),
+        timeline: clean(parsed.brief?.timeline),
+        budget: clean(parsed.brief?.budget),
+        assumptions: cleanList(parsed.brief?.assumptions),
         success_metrics: cleanList(parsed.brief?.success_metrics),
       },
       deliverables: (parsed.deliverables ?? []).slice(0, 10).map((d, i) => ({
-        id:    `d${i + 1}`,
+        id: `d${i + 1}`,
         title: normalize(d.title).slice(0, 200) || "Deliverable",
-        note:  normalize(d.note).slice(0, 300),
-        done:  false,
+        note: normalize(d.note).slice(0, 300),
+        done: false,
       })),
       questions: (parsed.questions ?? []).slice(0, 12).map((q, i) => ({
-        id:       `q${i + 1}`,
+        id: `q${i + 1}`,
         question: normalize(q.question).slice(0, 300),
-        why:      normalize(q.why).slice(0, 300),
+        why: normalize(q.why).slice(0, 300),
         priority: ["high", "medium", "low"].includes(q.priority) ? q.priority : "medium",
-        asked:    false,
+        asked: false,
       })),
     };
+
+    await auditLog(AUDIT_EVENTS.BRIEF_GENERATED, context, {
+      projectType: data.projectType,
+      deliverablesCount: result.deliverables.length,
+      questionsCount: result.questions.length,
+      injectionDetected,
+      durationMs: Date.now() - startTime,
+    });
+
+    return result;
   });

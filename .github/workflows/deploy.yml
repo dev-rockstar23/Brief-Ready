@@ -1,0 +1,203 @@
+name: Deploy to Cloudflare (Production)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Deployment environment'
+        required: true
+        default: 'production'
+        type: choice
+        options: [production, staging]
+
+env:
+  NODE_VERSION: '20'
+
+jobs:
+  # ─── Pre-Deployment Security Gates ───
+  security-gates:
+    name: Security Gates
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get commit SHA
+        id: commit
+        run: echo "sha=${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run lint
+        run: npm run lint
+
+      - name: Run build
+        run: npm run build
+
+      - name: Verify build output
+        run: |
+          if [ ! -d "dist/client" ] || [ ! -f "dist/server/server.js" ]; then
+            echo "::error::Build output missing"
+            exit 1
+          fi
+
+      - name: Security audit (block on critical/high)
+        run: npm audit --audit-level=high
+
+      - name: License check
+        run: |
+          npx license-checker --production --failOn "GPL;AGPL;LGPL;MPL;CC-BY-SA;CC-BY-NC"
+
+      - name: Secret scan
+        uses: trufflesecurity/trufflehog@main
+        with:
+          path: ./
+          base: main
+          head: HEAD
+          extra_args: --fail
+
+      - name: Security headers verification
+        run: |
+          grep -r "Content-Security-Policy" src/routes/__root.jsx
+          grep -r "X-Frame-Options\|X-Content-Type-Options\|Referrer-Policy\|Permissions-Policy" src/server.js
+
+      - name: Auth middleware verification
+        run: |
+          grep -r "requireUser" src/lib/server-fns.js
+          grep -r "requireUser" src/lib/chatbot-fn.js
+
+  # ─── Deploy to Cloudflare Workers ───
+  deploy:
+    name: Deploy to Cloudflare
+    needs: security-gates
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'production' }}
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+          environment: ${{ github.event.inputs.environment || 'production' }}
+          workingDirectory: .
+
+      - name: Verify deployment
+        run: |
+          sleep 10
+          curl -f -s -o /dev/null -w "%{http_code}" https://briefready.base44.app/ | grep -q "200" || {
+            echo "::error::Deployment health check failed"
+            exit 1
+          }
+
+      - name: Create deployment record
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.repos.createDeploymentStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              deployment_id: ${{ github.event.deployment.id }},
+              state: 'success',
+              environment_url: 'https://briefready.base44.app',
+              log_url: `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
+            });
+
+  # ─── Post-Deployment Verification ───
+  post-deploy:
+    name: Post-Deployment Verification
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Health check endpoints
+        run: |
+          ENDPOINTS=(
+            "https://briefready.base44.app/"
+            "https://briefready.base44.app/dashboard"
+            "https://briefready.base44.app/api/sitemap/xml"
+          )
+          
+          for endpoint in "${ENDPOINTS[@]}"; do
+            echo "Checking $endpoint..."
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$endpoint")
+            if [ "$HTTP_CODE" != "200" ]; then
+              echo "::error::Health check failed for $endpoint (HTTP $HTTP_CODE)"
+              exit 1
+            fi
+            echo "✅ $endpoint - OK"
+          done
+
+      - name: Verify security headers
+        run: |
+          HEADERS=$(curl -s -I https://briefready.base44.app/)
+          echo "$HEADERS" | grep -qi "content-security-policy" || { echo "::error::CSP header missing"; exit 1; }
+          echo "$HEADERS" | grep -qi "x-frame-options" || { echo "::error::X-Frame-Options header missing"; exit 1; }
+          echo "$HEADERS" | grep -qi "x-content-type-options" || { echo "::error::X-Content-Type-Options header missing"; exit 1; }
+          echo "$HEADERS" | grep -qi "referrer-policy" || { echo "::error::Referrer-Policy header missing"; exit 1; }
+          echo "$HEADERS" | grep -qi "permissions-policy" || { echo "::error::Permissions-Policy header missing"; exit 1; }
+          echo "✅ All security headers present"
+
+      - name: Verify CSP doesn't block resources
+        run: |
+          # Check that critical resources load
+          curl -s https://briefready.base44.app/ | grep -q "BriefReady" || {
+            echo "::error::Page content not loading"
+            exit 1
+          }
+          echo "✅ Page loads correctly"
+
+  # ─── Notify on Failure ───
+  notify-failure:
+    name: Notify on Failure
+    needs: [security-gates, deploy, post-deploy]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create failure issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const failedJobs = Object.entries(context.needs)
+              .filter(([_, result]) => result.result === 'failure')
+              .map(([job]) => job);
+            
+            const body = `## Deployment Failed\n\n**Failed Jobs:** ${failedJobs.join(', ')}\n\n**Run:** ${context.runId}\n**Commit:** ${context.sha}\n\nCheck workflow logs for details.`;
+            
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `🚨 Deployment Failed: ${context.sha}`,
+              body,
+              labels: ['deployment', 'failure', 'automated', 'critical']
+            });

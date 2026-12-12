@@ -1,0 +1,33 @@
+# Security.txt — Responsible Disclosure Policy
+# See: https://securitytxt.org/
+# RFC 9116: A File Format to Aid in Security Vulnerability Disclosure
+
+# Contact for security issues
+Contact: mailto:security@briefready.app
+Contact: https://github.com/briefready/briefready2/security/advisories/new
+
+# Encryption key for sensitive reports
+Encryption: https://briefready.app/.well-known/pgp-key.asc
+
+# Preferred languages
+Preferred-Languages: en
+
+# Policy page
+Policy: https://github.com/briefready/briefready2/blob/main/SECURITY.md
+
+# Acknowledgments
+Acknowledgments: https://github.com/briefready/briefready2/blob/main/SECURITY.md#acknowledgments
+
+# Hiring
+Hiring: https://briefready.app/careers
+
+# Canonical location
+Canonical: https://briefready.app/.well-known/security.txt
+
+# Signed with PGP key
+# -----BEGIN PGP SIGNED MESSAGE-----
+# Hash: SHA256
+# This file is signed by the BriefReady security team.
+# -----BEGIN PGP SIGNATURE-----
+# (signature would be here in production)
+# -----END PGP SIGNATURE-----

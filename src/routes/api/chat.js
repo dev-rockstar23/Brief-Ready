@@ -12,7 +12,7 @@ export const APIRoute = createAPIFileRoute("/api/chat")({
   POST: async ({ request }) => {
     let apiKey = null;
 
-    // Try Base44 secrets first
+    // Try Base44 secrets first, then Cloudflare env bindings, then Node process.env
     try {
       const { secrets } = await import("base44:runtime");
       apiKey = secrets.get("OPENAI_API_KEY");
@@ -20,8 +20,18 @@ export const APIRoute = createAPIFileRoute("/api/chat")({
       // not on platform
     }
 
-    // Fall back to Node env for local dev
-    if (!apiKey) apiKey = process.env.OPENAI_API_KEY ?? null;
+    // Cloudflare Workers: env is available via import.meta.env or globalThis
+    if (!apiKey) {
+      try {
+        // eslint-disable-next-line no-undef
+        apiKey = import.meta.env?.OPENAI_API_KEY ?? null;
+      } catch { /* */ }
+    }
+
+    // Node.js / local dev fallback
+    if (!apiKey && typeof process !== "undefined") {
+      apiKey = process.env?.OPENAI_API_KEY ?? null;
+    }
 
     const { messages } = await request.json();
 

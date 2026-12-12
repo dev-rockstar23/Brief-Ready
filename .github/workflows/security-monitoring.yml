@@ -1,0 +1,292 @@
+name: Security Monitoring & Alerting
+
+on:
+  schedule:
+    # Every 6 hours - check for new security events
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      alert_threshold:
+        description: 'Minimum severity to alert on'
+        required: false
+        default: 'high'
+        type: choice
+        options: [medium, high, critical]
+
+permissions:
+  contents: read
+  security-events: write
+  issues: write
+
+jobs:
+  # ─── Check for New CVEs in Dependencies ───
+  cve-monitoring:
+    name: CVE Monitoring
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check for new vulnerabilities
+        id: cve_check
+        run: |
+          npm audit --audit-level=high --json > cve-report.json || true
+          HIGH_COUNT=$(cat cve-report.json | jq '.metadata.vulnerabilities.high // 0')
+          CRITICAL_COUNT=$(cat cve-report.json | jq '.metadata.vulnerabilities.critical // 0')
+          echo "high=$HIGH_COUNT" >> $GITHUB_OUTPUT
+          echo "critical=$CRITICAL_COUNT" >> $GITHUB_OUTPUT
+          echo "total=$((HIGH_COUNT + CRITICAL_COUNT))" >> $GITHUB_OUTPUT
+
+      - name: Create alert issue if new CVEs
+        if: fromJson(steps.cve_check.outputs.total) > 0
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { high, critical } = ${{ toJson(steps.cve_check.outputs) }};
+            const title = `🚨 Security Alert: ${critical} Critical, ${high} High CVEs detected`;
+            const body = `## CVE Monitoring Alert\n\n**Detected:** ${critical} Critical, ${high} High vulnerabilities\n\n**Action Required:**\n1. Review \`npm audit\` output\n2. Update affected dependencies via Dependabot PRs\n3. Deploy fixes within SLA\n\n**Report:** See workflow artifacts for full \`npm audit\` JSON.`;
+            
+            // Check if similar issue already exists
+            const existing = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: ['security', 'cve-monitoring'],
+              per_page: 10
+            });
+            
+            const duplicate = existing.data.find(issue => 
+              issue.title.includes('CVE Monitoring Alert') && 
+              issue.user.type === 'Bot'
+            );
+            
+            if (!duplicate) {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ['security', 'cve-monitoring', 'automated']
+              });
+            }
+
+  # ─── Check Dependabot Alerts ───
+  dependabot-alerts:
+    name: Dependabot Alerts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch Dependabot alerts
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const alerts = await github.rest.dependabot.listAlertsForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              per_page: 100
+            });
+            
+            const highCritical = alerts.data.filter(a => 
+              ['high', 'critical'].includes(a.security_advisory.severity)
+            );
+            
+            if (highCritical.length > 0) {
+              const body = `## Dependabot Security Alerts\n\n**Open High/Critical Alerts:** ${highCritical.length}\n\n| Package | Severity | CVE | Fixed In |\n|---------|----------|-----|----------|\n${highCritical.map(a => 
+                `| ${a.dependency.package.name} | ${a.security_advisory.severity.toUpperCase()} | ${a.security_advisory.cve_id || 'N/A'} | ${a.security_advisory.first_patched_version?.identifier || 'Not patched'} |`
+              ).join('\n')}\n\n**Action:** Review and merge Dependabot PRs or manually update.`;
+              
+              const existing = await github.rest.issues.listForRepo({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                state: 'open',
+                labels: ['security', 'dependabot'],
+                per_page: 5
+              });
+              
+              const duplicate = existing.data.find(issue => 
+                issue.title.includes('Dependabot Security Alerts') && 
+                issue.user.type === 'Bot'
+              );
+              
+              if (!duplicate) {
+                await github.rest.issues.create({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  title: `🔒 Dependabot: ${highCritical.length} High/Critical Alerts`,
+                  body,
+                  labels: ['security', 'dependabot', 'automated']
+                });
+              }
+            } else {
+              console.log('No high/critical Dependabot alerts');
+            }
+
+  # ─── CodeQL Alert Monitoring ───
+  codeql-alerts:
+    name: CodeQL Alerts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch CodeQL alerts
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const alerts = await github.rest.codeScanning.listAlertsForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              severity: 'high',
+              per_page: 100
+            });
+            
+            if (alerts.data.length > 0) {
+              const body = `## CodeQL Security Alerts\n\n**Open High Severity Alerts:** ${alerts.data.length}\n\n| Rule | Severity | File | Line |\n|------|----------|------|------|\n${alerts.data.slice(0, 20).map(a => 
+                `| ${a.rule.name} | ${a.rule.severity.toUpperCase()} | ${a.most_recent_instance.location.path} | ${a.most_recent_instance.location.start_line} |`
+              ).join('\n')}\n\n**Action:** Review and fix flagged code patterns.`;
+              
+              const existing = await github.rest.issues.listForRepo({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                state: 'open',
+                labels: ['security', 'codeql'],
+                per_page: 5
+              });
+              
+              const duplicate = existing.data.find(issue => 
+                issue.title.includes('CodeQL Security Alerts') && 
+                issue.user.type === 'Bot'
+              );
+              
+              if (!duplicate) {
+                await github.rest.issues.create({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  title: `🔍 CodeQL: ${alerts.data.length} High Severity Alerts`,
+                  body,
+                  labels: ['security', 'codeql', 'automated']
+                });
+              }
+            } else {
+              console.log('No high severity CodeQL alerts');
+            }
+
+  # ─── Secret Scanning Alerts ───
+  secret-alerts:
+    name: Secret Scanning Alerts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch secret scanning alerts
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const alerts = await github.rest.secretScanning.listAlertsForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              per_page: 100
+            });
+            
+            if (alerts.data.length > 0) {
+              const body = `## Secret Scanning Alerts\n\n**Exposed Secrets Detected:** ${alerts.data.length}\n\n| Secret Type | State | Resolution |\n|-------------|-------|------------|\n${alerts.data.slice(0, 20).map(a => 
+                `| ${a.secret_type} | ${a.state} | ${a.resolution || 'Pending'} |`
+              ).join('\n')}\n\n**⚠️ IMMEDIATE ACTION REQUIRED:**\n1. Rotate all exposed credentials immediately\n2. Revoke compromised API keys/tokens\n3. Update secrets in Base44 vault\n4. Close alert after rotation`;
+              
+              const existing = await github.rest.issues.listForRepo({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                state: 'open',
+                labels: ['security', 'secret-scanning'],
+                per_page: 5
+              });
+              
+              const duplicate = existing.data.find(issue => 
+                issue.title.includes('Secret Scanning Alerts') && 
+                issue.user.type === 'Bot'
+              );
+              
+              if (!duplicate) {
+                await github.rest.issues.create({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  title: `🔐 Secret Scanning: ${alerts.data.length} Exposed Secrets`,
+                  body,
+                  labels: ['security', 'secret-scanning', 'automated', 'critical']
+                });
+              }
+            } else {
+              console.log('No secret scanning alerts');
+            }
+
+  # ─── Dependency Freshness Check ───
+  dependency-freshness:
+    name: Dependency Freshness
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check outdated packages
+        id: outdated
+        run: |
+          npm outdated --json > outdated.json || true
+          OUTDATED_COUNT=$(cat outdated.json | jq 'length')
+          MAJOR_OUTDATED=$(cat outdated.json | jq '[.[] | select(.current | split(".")[0] < .latest | split(".")[0])] | length')
+          echo "count=$OUTDATED_COUNT" >> $GITHUB_OUTPUT
+          echo "major=$MAJOR_OUTDATED" >> $GITHUB_OUTPUT
+
+      - name: Alert on major version lag
+        if: fromJson(steps.outdated.outputs.major) > 5
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const major = ${{ steps.outdated.outputs.major }};
+            const total = ${{ steps.outdated.outputs.count }};
+            
+            const body = `## Dependency Freshness Alert\n\n**Outdated Packages:** ${total}\n**Major Version Behind:** ${major}\n\nConsider scheduling time to review and update major dependencies.\n\nRun \`npm outdated\` locally for details.`;
+            
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `📦 Dependency Freshness: ${major} Major Versions Behind`,
+              body,
+              labels: ['maintenance', 'dependencies', 'automated']
+            });
+
+  # ─── Summary ───
+  monitoring-summary:
+    name: Monitoring Summary
+    needs: [cve-monitoring, dependabot-alerts, codeql-alerts, secret-alerts, dependency-freshness]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Log summary
+        run: |
+          echo "## Security Monitoring Run Complete"
+          echo ""
+          echo "| Check | Status |"
+          echo "|-------|--------|"
+          echo "| CVE Monitoring | ${{ needs.cve-monitoring.result }} |"
+          echo "| Dependabot Alerts | ${{ needs.dependabot-alerts.result }} |"
+          echo "| CodeQL Alerts | ${{ needs.codeql-alerts.result }} |"
+          echo "| Secret Scanning | ${{ needs.secret-alerts.result }} |"
+          echo "| Dependency Freshness | ${{ needs.dependency-freshness.result }} |"
+          echo ""
+          echo "Run: ${{ github.run_id }}"
+          echo "Time: $(date -u)"

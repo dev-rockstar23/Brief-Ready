@@ -1,0 +1,119 @@
+# Dependabot Configuration — Automated Dependency Updates
+# See: https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml
+
+version: 2
+updates:
+  # ─── npm Dependencies ───
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "daily"
+      time: "02:00"
+      timezone: "UTC"
+    # Security updates take priority
+    open-pull-requests-limit: 10
+    # Group related updates to reduce PR noise
+    groups:
+      # Group all dev dependencies
+      dev-dependencies:
+        patterns:
+          - "@types/*"
+          - "eslint*"
+          - "prettier*"
+          - "@vitejs/*"
+          - "vite*"
+          - "tailwindcss*"
+          - "autoprefixer*"
+          - "postcss*"
+        update-types:
+          - "minor"
+          - "patch"
+      # Group React ecosystem
+      react-ecosystem:
+        patterns:
+          - "react*"
+          - "@tanstack/*"
+          - "@radix-ui/*"
+        update-types:
+          - "minor"
+          - "patch"
+      # Group testing tools
+      testing-tools:
+        patterns:
+          - "@testing-library/*"
+          - "jest*"
+          - "vitest*"
+          - "@playwright/*"
+        update-types:
+          - "minor"
+          - "patch"
+      # Group build tools
+      build-tools:
+        patterns:
+          - "rollup*"
+          - "esbuild*"
+          - "swc*"
+          - "babel*"
+        update-types:
+          - "minor"
+          - "patch"
+    # Ignore major version updates for stability (review manually)
+    ignore:
+      - dependency-type: "direct"
+        update-type: "version-update:semver-major"
+      - dependency-type: "indirect"
+        update-type: "version-update:semver-major"
+    # Allow all security updates (including major)
+    allow:
+      - dependency-type: "all"
+        update-type: "security-update"
+    # Commit message format
+    commit-message:
+      prefix: "chore(deps)"
+      include: "scope"
+    # Labels for PRs
+    labels:
+      - "dependencies"
+      - "automated"
+    # Assignees (optional - add your GitHub username)
+    # assignees:
+    #   - "your-github-username"
+    # Reviewers
+    # reviewers:
+    #   - "your-github-username"
+
+  # ─── GitHub Actions ───
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "02:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    commit-message:
+      prefix: "chore(ci)"
+      include: "scope"
+    labels:
+      - "github-actions"
+      - "automated"
+
+  # ─── Docker (if applicable) ───
+  # - package-ecosystem: "docker"
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #     day: "monday"
+  #     time: "03:00"
+  #     timezone: "UTC"
+
+# ─── Security Advisory Notifications ───
+# Dependabot will automatically create PRs for security vulnerabilities
+# Configure notification settings in repository Settings > Code security > Dependabot alerts

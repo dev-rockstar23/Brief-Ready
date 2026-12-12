@@ -1,53 +1,121 @@
+// Secure Admin Tracking — Encrypted localStorage with integrity checks
 // All storage access is guarded for SSR safety
+
+const STORAGE_PREFIX = "br_";
+const ENCRYPTION_KEY_NAME = "br_admin_crypto_key";
+const INTEGRITY_SUFFIX = ".integrity";
 
 function isBrowser() {
   return typeof window !== "undefined";
 }
 
-// ── trackPageView ────────────────────────────────────────────────────────────
-export function trackPageView(pathname) {
-  if (!isBrowser()) return;
+async function getEncryptionKey() {
+  if (!isBrowser()) return null;
 
-  // Total views
-  const totalViews = parseInt(localStorage.getItem("br_total_views") || "0", 10);
-  localStorage.setItem("br_total_views", String(totalViews + 1));
-
-  // Page visits circular buffer (max 500)
-  let visits = [];
-  try {
-    visits = JSON.parse(localStorage.getItem("br_page_visits") || "[]");
-  } catch {
-    visits = [];
+  let key = window.localStorage.getItem(ENCRYPTION_KEY_NAME);
+  if (!key) {
+    const keyBytes = new Uint8Array(32);
+    crypto.getRandomValues(keyBytes);
+    key = Array.from(keyBytes).map(b => b.toString(16).padStart(2, "0")).join("");
+    window.localStorage.setItem(ENCRYPTION_KEY_NAME, key);
   }
-  visits.push({ pathname, ts: Date.now() });
-  if (visits.length > 500) visits = visits.slice(-500);
-  localStorage.setItem("br_page_visits", JSON.stringify(visits));
-
-  // Hourly bucket
-  const now = new Date();
-  const hourKey = `${now.toISOString().slice(0, 13)}`; // "2024-06-01T14"
-  let hourly = {};
-  try {
-    hourly = JSON.parse(localStorage.getItem("br_hourly_visits") || "{}");
-  } catch {
-    hourly = {};
-  }
-  hourly[hourKey] = (hourly[hourKey] || 0) + 1;
-  localStorage.setItem("br_hourly_visits", JSON.stringify(hourly));
-
-  // Active timestamp
-  let activeTs = {};
-  try {
-    activeTs = JSON.parse(localStorage.getItem("br_active_ts") || "{}");
-  } catch {
-    activeTs = {};
-  }
-  const sessionId = _getSessionId();
-  activeTs[sessionId] = Date.now();
-  localStorage.setItem("br_active_ts", JSON.stringify(activeTs));
+  return key;
 }
 
-// ── Internal session id helper ───────────────────────────────────────────────
+async function deriveKey(password) {
+  const encoder = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveKey"]
+  );
+  return crypto.subtle.deriveKey(
+    {
+      name: "PBKDF2",
+      salt: encoder.encode("briefready-admin-salt-v1"),
+      iterations: 100000,
+      hash: "SHA-256",
+    },
+    keyMaterial,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+async function encryptData(data, key) {
+  const encoder = new TextEncoder();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    encoder.encode(JSON.stringify(data))
+  );
+  const combined = new Uint8Array(iv.length + encrypted.byteLength);
+  combined.set(iv);
+  combined.set(new Uint8Array(encrypted), iv.length);
+  return btoa(String.fromCharCode(...combined));
+}
+
+async function decryptData(encrypted, key) {
+  const combined = new Uint8Array([...atob(encrypted)].map(c => c.charCodeAt(0)));
+  const iv = combined.slice(0, 12);
+  const data = combined.slice(12);
+  const decrypted = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv },
+    key,
+    data
+  );
+  return JSON.parse(new TextDecoder().decode(decrypted));
+}
+
+async function computeIntegrity(data) {
+  const encoder = new TextEncoder();
+  const hash = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify(data)));
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function secureSet(key, data) {
+  if (!isBrowser()) return;
+  try {
+    const cryptoKey = await deriveKey(await getEncryptionKey());
+    const encrypted = await encryptData(data, cryptoKey);
+    const integrity = await computeIntegrity(data);
+    window.localStorage.setItem(STORAGE_PREFIX + key, encrypted);
+    window.localStorage.setItem(STORAGE_PREFIX + key + INTEGRITY_SUFFIX, integrity);
+  } catch (err) {
+    console.error("[AdminTracking] Failed to save:", err);
+  }
+}
+
+async function secureGet(key, defaultValue = null) {
+  if (!isBrowser()) return defaultValue;
+  try {
+    const encrypted = window.localStorage.getItem(STORAGE_PREFIX + key);
+    const storedIntegrity = window.localStorage.getItem(STORAGE_PREFIX + key + INTEGRITY_SUFFIX);
+    if (!encrypted || !storedIntegrity) return defaultValue;
+
+    const cryptoKey = await deriveKey(await getEncryptionKey());
+    const decrypted = await decryptData(encrypted, cryptoKey);
+    const currentIntegrity = await computeIntegrity(decrypted);
+
+    if (currentIntegrity !== storedIntegrity) {
+      console.warn("[AdminTracking] Integrity check failed for:", key);
+      // Clear corrupted data
+      window.localStorage.removeItem(STORAGE_PREFIX + key);
+      window.localStorage.removeItem(STORAGE_PREFIX + key + INTEGRITY_SUFFIX);
+      return defaultValue;
+    }
+
+    return decrypted;
+  } catch (err) {
+    console.error("[AdminTracking] Failed to load:", err);
+    return defaultValue;
+  }
+}
+
 function _getSessionId() {
   if (!isBrowser()) return "unknown";
   let sid = sessionStorage.getItem("br_session_id");
@@ -58,31 +126,56 @@ function _getSessionId() {
   return sid;
 }
 
+// ── trackPageView ────────────────────────────────────────────────────────────
+export async function trackPageView(pathname) {
+  if (!isBrowser()) return;
+
+  // Total views
+  let totalViews = await secureGet("total_views", 0);
+  totalViews++;
+  await secureSet("total_views", totalViews);
+
+  // Page visits circular buffer (max 500)
+  let visits = await secureGet("page_visits", []);
+  visits.push({ pathname, ts: Date.now() });
+  if (visits.length > 500) visits = visits.slice(-500);
+  await secureSet("page_visits", visits);
+
+  // Hourly bucket
+  const now = new Date();
+  const hourKey = `${now.toISOString().slice(0, 13)}`; // "2024-06-01T14"
+  let hourly = await secureGet("hourly_visits", {});
+  hourly[hourKey] = (hourly[hourKey] || 0) + 1;
+  await secureSet("hourly_visits", hourly);
+
+  // Active timestamp
+  let activeTs = await secureGet("active_ts", {});
+  const sessionId = _getSessionId();
+  activeTs[sessionId] = Date.now();
+  await secureSet("active_ts", activeTs);
+}
+
 // ── getTrafficStats ──────────────────────────────────────────────────────────
-export function getTrafficStats() {
+export async function getTrafficStats() {
   if (!isBrowser()) {
     return { totalViews: 0, uniqueSessions: 0, topPages: [], hourlyToday: _emptyHourly(), activeUsers: 0 };
   }
 
   // Total views
-  const totalViews = parseInt(localStorage.getItem("br_total_views") || "0", 10);
+  const totalViews = await secureGet("total_views", 0);
 
   // Unique sessions
   _getSessionId(); // ensure a session id is set
-  const sessionCount = parseInt(sessionStorage.getItem("br_session_count") || "0", 10);
+  let sessionCount = await secureGet("session_count", 0);
   if (!sessionStorage.getItem("br_session_counted")) {
     sessionStorage.setItem("br_session_counted", "1");
-    sessionStorage.setItem("br_session_count", String(sessionCount + 1));
+    sessionCount++;
+    await secureSet("session_count", sessionCount);
   }
-  const uniqueSessions = parseInt(sessionStorage.getItem("br_session_count") || "1", 10);
+  const uniqueSessions = sessionCount;
 
   // Top pages
-  let visits = [];
-  try {
-    visits = JSON.parse(localStorage.getItem("br_page_visits") || "[]");
-  } catch {
-    visits = [];
-  }
+  let visits = await secureGet("page_visits", []);
   const pageCounts = {};
   visits.forEach(({ pathname }) => {
     pageCounts[pathname] = (pageCounts[pathname] || 0) + 1;
@@ -93,15 +186,10 @@ export function getTrafficStats() {
     .slice(0, 5);
 
   // Hourly today
-  const hourlyToday = _buildHourlyToday();
+  const hourlyToday = await _buildHourlyToday();
 
   // Active users (sessions active in last 30 min)
-  let activeTs = {};
-  try {
-    activeTs = JSON.parse(localStorage.getItem("br_active_ts") || "{}");
-  } catch {
-    activeTs = {};
-  }
+  let activeTs = await secureGet("active_ts", {});
   const thirtyMinAgo = Date.now() - 30 * 60 * 1000;
   const activeUsers = Object.values(activeTs).filter((ts) => ts > thirtyMinAgo).length;
 
@@ -112,14 +200,9 @@ function _emptyHourly() {
   return Array.from({ length: 24 }, (_, h) => ({ hour: h, count: 0 }));
 }
 
-function _buildHourlyToday() {
+async function _buildHourlyToday() {
   if (!isBrowser()) return _emptyHourly();
-  let hourly = {};
-  try {
-    hourly = JSON.parse(localStorage.getItem("br_hourly_visits") || "{}");
-  } catch {
-    hourly = {};
-  }
+  let hourly = await secureGet("hourly_visits", {});
   const todayPrefix = new Date().toISOString().slice(0, 10); // "2024-06-01"
   return Array.from({ length: 24 }, (_, h) => {
     const key = `${todayPrefix}T${String(h).padStart(2, "0")}`;
@@ -128,14 +211,9 @@ function _buildHourlyToday() {
 }
 
 // ── logVisit ─────────────────────────────────────────────────────────────────
-export function logVisit(ip, pathname) {
+export async function logVisit(ip, pathname) {
   if (!isBrowser()) return;
-  let visits = [];
-  try {
-    visits = JSON.parse(localStorage.getItem("br_visits") || "[]");
-  } catch {
-    visits = [];
-  }
+  let visits = await secureGet("visits", []);
   visits.push({
     ip,
     timestamp: Date.now(),
@@ -144,14 +222,14 @@ export function logVisit(ip, pathname) {
     referrer: document.referrer,
   });
   if (visits.length > 200) visits = visits.slice(-200);
-  localStorage.setItem("br_visits", JSON.stringify(visits));
+  await secureSet("visits", visits);
 }
 
 // ── getVisits ─────────────────────────────────────────────────────────────────
-export function getVisits() {
+export async function getVisits() {
   if (!isBrowser()) return [];
   try {
-    const visits = JSON.parse(localStorage.getItem("br_visits") || "[]");
+    const visits = await secureGet("visits", []);
     return visits.slice(-50).reverse();
   } catch {
     return [];
@@ -159,24 +237,20 @@ export function getVisits() {
 }
 
 // ── detectThreats ─────────────────────────────────────────────────────────────
-const BOT_PATTERNS = ["curl", "python", "scrapy", "wget", "go-http", "bot", "crawler", "spider", "phantom", "headless"];
+const BOT_PATTERNS = ["curl", "python", "scrapy", "wget", "go-http", "bot", "crawler", "spider", "phantom", "headless", "selenium", "puppeteer", "playwright", "webdriver"];
 
-export function detectThreats() {
+export async function detectThreats() {
   if (!isBrowser()) return [];
-  let visits = [];
-  try {
-    visits = JSON.parse(localStorage.getItem("br_visits") || "[]");
-  } catch {
-    return [];
-  }
+  let visits = await secureGet("visits", []);
 
   const ipMap = {};
-  visits.forEach(({ ip, userAgent }) => {
+  visits.forEach(({ ip, userAgent, pathname }) => {
     if (!ip) return;
     if (!ipMap[ip]) {
-      ipMap[ip] = { count: 0, botMatch: null };
+      ipMap[ip] = { count: 0, botMatch: null, paths: new Set() };
     }
     ipMap[ip].count += 1;
+    ipMap[ip].paths.add(pathname);
     if (!ipMap[ip].botMatch) {
       const ua = (userAgent || "").toLowerCase();
       const matched = BOT_PATTERNS.find((p) => ua.includes(p));
@@ -185,21 +259,24 @@ export function detectThreats() {
   });
 
   const threats = [];
-  Object.entries(ipMap).forEach(([ip, { count, botMatch }]) => {
+  Object.entries(ipMap).forEach(([ip, { count, botMatch, paths }]) => {
     const isHighVolume = count > 20;
-    if (!isHighVolume && !botMatch) return;
+    const uniquePaths = paths.size;
+    const isScanning = uniquePaths > 10;
+
+    if (!isHighVolume && !botMatch && !isScanning) return;
 
     let severity;
-    if (count > 50) severity = "HIGH";
-    else if (count > 30) severity = "MEDIUM";
+    if (count > 100 || (count > 50 && isScanning)) severity = "HIGH";
+    else if (count > 30 || botMatch) severity = "MEDIUM";
     else severity = "LOW";
 
-    // Bot match always at least MEDIUM
     if (botMatch && severity === "LOW") severity = "MEDIUM";
 
     const reasons = [];
     if (isHighVolume) reasons.push(`${count} requests`);
     if (botMatch) reasons.push(`bot UA: "${botMatch}"`);
+    if (isScanning) reasons.push(`scanning ${uniquePaths} paths`);
 
     threats.push({ ip, count, reason: reasons.join(", "), severity });
   });

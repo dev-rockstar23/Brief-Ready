@@ -1,0 +1,105 @@
+# CodeQL Configuration — Custom Security Queries
+# See: https://docs.github.com/en/code-security/codeql/using-codeql-configuration-files
+
+name: "BriefReady CodeQL Config"
+
+# Disable default queries, use only security-focused ones
+disable-default-queries: false
+
+# Additional query suites to run
+queries:
+  # Security extended queries (more thorough)
+  - uses: security-extended
+  # Security and quality queries
+  - uses: security-and-quality
+
+# Paths to include in analysis
+paths:
+  - "src"
+  - "src/lib"
+  - "src/routes"
+  - "src/components"
+  - "src/hooks"
+
+# Paths to exclude from analysis
+paths-ignore:
+  - "node_modules"
+  - "dist"
+  - "build"
+  - ".git"
+  - "*.config.js"
+  - "*.config.ts"
+  - "*.md"
+  - "*.txt"
+  - "*.json"
+  - "*.lock"
+
+# Language-specific configuration
+languages:
+  - javascript
+  - typescript
+
+# Custom queries for our stack
+# These query packs contain rules for:
+# - XSS (React dangerouslySetInnerHTML, innerHTML)
+# - SSRF (fetch with user input)
+# - Path traversal
+# - SQL/NoSQL injection
+# - Insecure deserialization
+# - Weak crypto
+# - Hardcoded secrets
+# - CSP bypasses
+# - Prototype pollution
+query-filters:
+  - include:
+      # Security-relevant query tags
+      tags contain:
+        - security
+        - external/cwe/cwe-079  # XSS
+        - external/cwe/cwe-089  # SQL injection
+        - external/cwe/cwe-090  # LDAP injection
+        - external/cwe/cwe-094  # Code injection
+        - external/cwe/cwe-098  # File inclusion
+        - external/cwe/cwe-119  # Buffer overflow
+        - external/cwe/cwe-200  # Information exposure
+        - external/cwe/cwe-284  # Access control
+        - external/cwe/cwe-306  # Missing authentication
+        - external/cwe/cwe-311  # Missing encryption
+        - external/cwe/cwe-312  # Cleartext storage
+        - external/cwe/cwe-319  # Cleartext transmission
+        - external/cwe/cwe-326  # Weak crypto
+        - external/cwe/cwe-327  # Broken crypto
+        - external/cwe/cwe-328  # Weak hash
+        - external/cwe/cwe-330  # Weak PRNG
+        - external/cwe/cwe-352  # CSRF
+        - external/cwe/cwe-434  # Unrestricted file upload
+        - external/cwe/cwe-502  # Deserialization
+        - external/cwe/cwe-601  # Open redirect
+        - external/cwe/cwe-611  # XXE
+        - external/cwe/cwe-798  # Hardcoded credentials
+        - external/cwe/cwe-862  # Missing authorization
+        - external/cwe/cwe-918  # SSRF
+    exclude:
+      # Reduce noise from test files
+      - path: "**/*.test.js"
+      - path: "**/*.spec.js"
+      - path: "**/__tests__/**"
+      - path: "**/__mocks__/**"
+
+# Severity thresholds for PR checks
+# Only fail on high/critical severity findings
+alert-severity-threshold: "high"
+
+# Custom configuration for React/TanStack Start
+# These paths are analyzed for React-specific vulnerabilities
+extractor-options:
+  javascript:
+    # Enable React JSX parsing
+    extract_jsx: true
+    # Track data flow through React components
+    track_component_props: true
+    # Analyze TanStack Router server functions
+    include_paths:
+      - "src/lib/server-fns.js"
+      - "src/lib/chatbot-fn.js"
+      - "src/routes/api/**"
