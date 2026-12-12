@@ -8,7 +8,7 @@ Help users with:
 - General project scoping and brief writing tips
 Keep answers short (2-4 sentences), clear, and friendly.`;
 
-export const APIRoute = createAPIFileRoute("/api/chat")({
+export const APIRoute = createAPIFileRoute("/api/chatapi")({
   POST: async ({ request }) => {
     let apiKey = null;
 

@@ -71,9 +71,9 @@ function RootComponent() {
   useKeyboardShortcuts();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
-  // Initialize anti-reverse engineering protection + devtools detection
+  // Initialize anti-reverse engineering protection + devtools detection (CLIENT ONLY)
   useEffect(() => {
-    // Dynamic import ensures this NEVER runs during SSR
+    // This runs ONLY in browser - useEffect doesn't run during SSR
     import("@/lib/anti-reverse").then(({ initAntiReverseEngineering }) => {
       initAntiReverseEngineering();
     });
@@ -88,11 +88,10 @@ function RootComponent() {
     return () => window.removeEventListener("resize", checkDevtools);
   }, []);
 
-  // Track every page navigation + log visitor IP
+  // Track every page navigation + log visitor IP (CLIENT ONLY)
   useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    // Lazy import to avoid SSR issues
+    // This runs ONLY in browser - useEffect doesn't run during SSR
+    // Lazy import adminTracking to avoid SSR issues with crypto.subtle
     import("@/lib/adminTracking").then(({ trackPageView, logVisit }) => {
       trackPageView(pathname);
       // Fetch IP and log the visit (cached per session to avoid flooding)

@@ -5,8 +5,20 @@ const STORAGE_PREFIX = "br_";
 const ENCRYPTION_KEY_NAME = "br_admin_crypto_key";
 const INTEGRITY_SUFFIX = ".integrity";
 
+// SSR-safe browser detection
 function isBrowser() {
-  return typeof window !== "undefined";
+  return typeof window !== "undefined" && typeof window.document !== "undefined";
+}
+
+// SSR-safe crypto access
+function getCrypto() {
+  if (typeof crypto !== "undefined" && crypto.subtle) {
+    return crypto;
+  }
+  if (typeof window !== "undefined" && window.crypto && window.crypto.subtle) {
+    return window.crypto;
+  }
+  return null;
 }
 
 async function getEncryptionKey() {
@@ -14,8 +26,10 @@ async function getEncryptionKey() {
 
   let key = window.localStorage.getItem(ENCRYPTION_KEY_NAME);
   if (!key) {
+    const cryptoObj = getCrypto();
+    if (!cryptoObj) return null;
     const keyBytes = new Uint8Array(32);
-    crypto.getRandomValues(keyBytes);
+    cryptoObj.getRandomValues(keyBytes);
     key = Array.from(keyBytes).map(b => b.toString(16).padStart(2, "0")).join("");
     window.localStorage.setItem(ENCRYPTION_KEY_NAME, key);
   }
@@ -23,15 +37,18 @@ async function getEncryptionKey() {
 }
 
 async function deriveKey(password) {
+  const cryptoObj = getCrypto();
+  if (!cryptoObj) throw new Error("Crypto not available");
+
   const encoder = new TextEncoder();
-  const keyMaterial = await crypto.subtle.importKey(
+  const keyMaterial = await cryptoObj.subtle.importKey(
     "raw",
     encoder.encode(password),
     "PBKDF2",
     false,
     ["deriveKey"]
   );
-  return crypto.subtle.deriveKey(
+  return cryptoObj.subtle.deriveKey(
     {
       name: "PBKDF2",
       salt: encoder.encode("briefready-admin-salt-v1"),
@@ -46,9 +63,12 @@ async function deriveKey(password) {
 }
 
 async function encryptData(data, key) {
+  const cryptoObj = getCrypto();
+  if (!cryptoObj) throw new Error("Crypto not available");
+
   const encoder = new TextEncoder();
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encrypted = await crypto.subtle.encrypt(
+  const iv = cryptoObj.getRandomValues(new Uint8Array(12));
+  const encrypted = await cryptoObj.subtle.encrypt(
     { name: "AES-GCM", iv },
     key,
     encoder.encode(JSON.stringify(data))
@@ -60,10 +80,13 @@ async function encryptData(data, key) {
 }
 
 async function decryptData(encrypted, key) {
+  const cryptoObj = getCrypto();
+  if (!cryptoObj) throw new Error("Crypto not available");
+
   const combined = new Uint8Array([...atob(encrypted)].map(c => c.charCodeAt(0)));
   const iv = combined.slice(0, 12);
   const data = combined.slice(12);
-  const decrypted = await crypto.subtle.decrypt(
+  const decrypted = await cryptoObj.subtle.decrypt(
     { name: "AES-GCM", iv },
     key,
     data
@@ -72,14 +95,19 @@ async function decryptData(encrypted, key) {
 }
 
 async function computeIntegrity(data) {
+  const cryptoObj = getCrypto();
+  if (!cryptoObj) throw new Error("Crypto not available");
+
   const encoder = new TextEncoder();
-  const hash = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify(data)));
+  const hash = await cryptoObj.subtle.digest("SHA-256", encoder.encode(JSON.stringify(data)));
   return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
 async function secureSet(key, data) {
   if (!isBrowser()) return;
   try {
+    const cryptoObj = getCrypto();
+    if (!cryptoObj) return;
     const cryptoKey = await deriveKey(await getEncryptionKey());
     const encrypted = await encryptData(data, cryptoKey);
     const integrity = await computeIntegrity(data);
@@ -93,6 +121,8 @@ async function secureSet(key, data) {
 async function secureGet(key, defaultValue = null) {
   if (!isBrowser()) return defaultValue;
   try {
+    const cryptoObj = getCrypto();
+    if (!cryptoObj) return defaultValue;
     const encrypted = window.localStorage.getItem(STORAGE_PREFIX + key);
     const storedIntegrity = window.localStorage.getItem(STORAGE_PREFIX + key + INTEGRITY_SUFFIX);
     if (!encrypted || !storedIntegrity) return defaultValue;
@@ -103,7 +133,6 @@ async function secureGet(key, defaultValue = null) {
 
     if (currentIntegrity !== storedIntegrity) {
       console.warn("[AdminTracking] Integrity check failed for:", key);
-      // Clear corrupted data
       window.localStorage.removeItem(STORAGE_PREFIX + key);
       window.localStorage.removeItem(STORAGE_PREFIX + key + INTEGRITY_SUFFIX);
       return defaultValue;

@@ -1,4 +1,5 @@
 import { createMiddleware } from "@tanstack/react-start";
+import { redirect } from "@tanstack/react-router";
 
 // ── Auth Middleware ───────────────────────────────────────────────────────────
 // Works in both local dev (localStorage auth) and Base44 platform.
@@ -55,6 +56,29 @@ export const requireUserRoute = createMiddleware({ type: "request" }).server(
       }
     } catch {
       // Platform not available in local dev — allow through
+    }
+    return next();
+  },
+);
+
+// Admin-only middleware for sensitive routes
+export const requireAdmin = createMiddleware({ type: "function" }).server(
+  async ({ next, context }) => {
+    // First require authentication
+    try {
+      const base44 = context.getBase44?.();
+      if (base44) {
+        const user = await base44.auth.me();
+        if (!user) {
+          throw redirect({ to: "/login", search: { returnTo: "/admin" } });
+        }
+        if (user.role !== "admin") {
+          throw redirect({ to: "/dashboard" });
+        }
+        return next({ context: { ...context, user } });
+      }
+    } catch (err) {
+      if (err.status === 401 || err.status === 302) throw err;
     }
     return next();
   },

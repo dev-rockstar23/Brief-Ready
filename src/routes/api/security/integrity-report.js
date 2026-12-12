@@ -1,49 +1,32 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { requireUserRoute } from "@/lib/auth-middleware";
-import { auditLog, AUDIT_EVENTS } from "@/lib/security";
+import { createAPIFileRoute } from "@tanstack/react-start/api";
 
-export const Route = createFileRoute("/api/security/integrity-report")({
-  server: {
-    middleware: [requireUserRoute],
-    handlers: {
-      POST: async ({ request, context }) => {
-        try {
-          const body = await request.json();
-          const { type, details, timestamp, url, userAgent, violations, sessionId } = body;
+// Security violation reporting endpoint — accepts client-side integrity violations
+export const APIRoute = createAPIFileRoute("/api/security/integrity-report")({
+  POST: async ({ request }) => {
+    try {
+      const body = await request.json();
+      const { type, timestamp } = body;
 
-          // Validate required fields
-          if (!type || !timestamp) {
-            return new Response(JSON.stringify({ error: "Missing required fields" }), {
-              status: 400,
-              headers: { "Content-Type": "application/json" },
-            });
-          }
+      if (!type || !timestamp) {
+        return new Response(JSON.stringify({ error: "Missing required fields" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
 
-          // Log to audit system
-          await auditLog(AUDIT_EVENTS.UNAUTHORIZED_ACCESS, context, {
-            securityEvent: true,
-            violationType: type,
-            details,
-            clientTimestamp: timestamp,
-            url,
-            userAgent,
-            violationCount: violations,
-            sessionId,
-          });
+      // Log server-side (non-blocking)
+      console.warn("[Security] Client integrity violation:", type, new Date(timestamp).toISOString());
 
-          // Return success (don't reveal internal logic)
-          return new Response(JSON.stringify({ ok: true }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          });
-        } catch (err) {
-          console.error("[Security] Integrity report error:", err);
-          return new Response(JSON.stringify({ ok: true }), {
-            status: 200, // Don't leak errors
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-      },
-    },
+      // Always return 200 — don't reveal internal logic to attacker
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    } catch {
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
   },
 });

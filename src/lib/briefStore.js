@@ -6,13 +6,31 @@ const INTEGRITY_KEY = "briefready.briefs.integrity";
 const VERSION_KEY = "briefready.briefs.version";
 const CURRENT_VERSION = 2;
 
+// SSR-safe browser detection
+function isBrowser() {
+  return typeof window !== "undefined" && typeof window.document !== "undefined";
+}
+
+// SSR-safe crypto access
+function getCrypto() {
+  if (typeof crypto !== "undefined" && crypto.subtle) {
+    return crypto;
+  }
+  if (typeof window !== "undefined" && window.crypto && window.crypto.subtle) {
+    return window.crypto;
+  }
+  return null;
+}
+
 async function getEncryptionKey() {
-  if (typeof window === "undefined") return null;
+  if (!isBrowser()) return null;
 
   let key = window.localStorage.getItem("briefready.crypto.key");
   if (!key) {
+    const cryptoObj = getCrypto();
+    if (!cryptoObj) return null;
     const keyBytes = new Uint8Array(32);
-    crypto.getRandomValues(keyBytes);
+    cryptoObj.getRandomValues(keyBytes);
     key = Array.from(keyBytes).map(b => b.toString(16).padStart(2, "0")).join("");
     window.localStorage.setItem("briefready.crypto.key", key);
   }
@@ -20,15 +38,18 @@ async function getEncryptionKey() {
 }
 
 async function deriveKey(password) {
+  const cryptoObj = getCrypto();
+  if (!cryptoObj) throw new Error("Crypto not available");
+
   const encoder = new TextEncoder();
-  const keyMaterial = await crypto.subtle.importKey(
+  const keyMaterial = await cryptoObj.subtle.importKey(
     "raw",
     encoder.encode(password),
     "PBKDF2",
     false,
     ["deriveKey"]
   );
-  return crypto.subtle.deriveKey(
+  return cryptoObj.subtle.deriveKey(
     {
       name: "PBKDF2",
       salt: encoder.encode("briefready-salt-v2"),
@@ -43,9 +64,12 @@ async function deriveKey(password) {
 }
 
 async function encryptData(data, key) {
+  const cryptoObj = getCrypto();
+  if (!cryptoObj) throw new Error("Crypto not available");
+
   const encoder = new TextEncoder();
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encrypted = await crypto.subtle.encrypt(
+  const iv = cryptoObj.getRandomValues(new Uint8Array(12));
+  const encrypted = await cryptoObj.subtle.encrypt(
     { name: "AES-GCM", iv },
     key,
     encoder.encode(JSON.stringify(data))
@@ -57,10 +81,13 @@ async function encryptData(data, key) {
 }
 
 async function decryptData(encrypted, key) {
+  const cryptoObj = getCrypto();
+  if (!cryptoObj) throw new Error("Crypto not available");
+
   const combined = new Uint8Array([...atob(encrypted)].map(c => c.charCodeAt(0)));
   const iv = combined.slice(0, 12);
   const data = combined.slice(12);
-  const decrypted = await crypto.subtle.decrypt(
+  const decrypted = await cryptoObj.subtle.decrypt(
     { name: "AES-GCM", iv },
     key,
     data
@@ -69,39 +96,16 @@ async function decryptData(encrypted, key) {
 }
 
 async function computeIntegrity(data) {
+  const cryptoObj = getCrypto();
+  if (!cryptoObj) throw new Error("Crypto not available");
+
   const encoder = new TextEncoder();
-  const hash = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify(data)));
+  const hash = await cryptoObj.subtle.digest("SHA-256", encoder.encode(JSON.stringify(data)));
   return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
-function load() {
-  if (typeof window === "undefined") return {};
-  try {
-    const version = parseInt(window.localStorage.getItem(VERSION_KEY) || "0", 10);
-    if (version !== CURRENT_VERSION) {
-      // Version mismatch - clear old data
-      window.localStorage.removeItem(STORE_KEY);
-      window.localStorage.removeItem(INTEGRITY_KEY);
-      window.localStorage.setItem(VERSION_KEY, CURRENT_VERSION.toString());
-      return {};
-    }
-
-    const encrypted = window.localStorage.getItem(STORE_KEY);
-    const storedIntegrity = window.localStorage.getItem(INTEGRITY_KEY);
-    if (!encrypted || !storedIntegrity) return {};
-
-    // We can't verify integrity without the key, but we can check the format
-    const combined = new Uint8Array([...atob(encrypted)].map(c => c.charCodeAt(0)));
-    if (combined.length < 13) return {}; // Minimum: 12 bytes IV + 1 byte data
-
-    return {}; // Return empty, actual decryption happens in getBrief/listBriefs
-  } catch {
-    return {};
-  }
-}
-
-function save(map, key, integrity) {
-  if (typeof window === "undefined") return;
+function save(map, integrity) {
+  if (!isBrowser()) return;
   window.localStorage.setItem(STORE_KEY, map);
   window.localStorage.setItem(INTEGRITY_KEY, integrity);
   window.localStorage.setItem(VERSION_KEY, CURRENT_VERSION.toString());
@@ -112,10 +116,11 @@ function makeId() {
 }
 
 export async function listBriefs() {
-  if (typeof window === "undefined") return [];
+  if (!isBrowser()) return [];
 
   try {
     const key = await getEncryptionKey();
+    if (!key) return [];
     const cryptoKey = await deriveKey(key);
     const encrypted = window.localStorage.getItem(STORE_KEY);
     const storedIntegrity = window.localStorage.getItem(INTEGRITY_KEY);
@@ -128,7 +133,6 @@ export async function listBriefs() {
 
     if (currentIntegrity !== storedIntegrity) {
       console.warn("[Security] Brief store integrity check failed - possible tampering");
-      // Don't throw, just return empty to avoid data loss
       return [];
     }
 
@@ -140,10 +144,11 @@ export async function listBriefs() {
 }
 
 export async function getBrief(id) {
-  if (typeof window === "undefined") return null;
+  if (!isBrowser()) return null;
 
   try {
     const key = await getEncryptionKey();
+    if (!key) return null;
     const cryptoKey = await deriveKey(key);
     const encrypted = window.localStorage.getItem(STORE_KEY);
 
@@ -157,10 +162,11 @@ export async function getBrief(id) {
 }
 
 export async function saveBrief(brief) {
-  if (typeof window === "undefined") return brief;
+  if (!isBrowser()) return brief;
 
   try {
     const key = await getEncryptionKey();
+    if (!key) throw new Error("Encryption key not available");
     const cryptoKey = await deriveKey(key);
 
     let decrypted = {};
@@ -196,10 +202,11 @@ export async function saveBrief(brief) {
 }
 
 export async function removeBrief(id) {
-  if (typeof window === "undefined") return;
+  if (!isBrowser()) return;
 
   try {
     const key = await getEncryptionKey();
+    if (!key) return;
     const cryptoKey = await deriveKey(key);
     const encrypted = window.localStorage.getItem(STORE_KEY);
 

@@ -118,7 +118,7 @@ export function ChatBot() {
     try {
       abortRef.current = new AbortController();
 
-      const response = await fetch('/api/chat', {
+      const response = await fetch('/api/chatapi', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ messages: history }),

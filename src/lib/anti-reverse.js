@@ -4,6 +4,21 @@
  * Dark theme, orange accents, glass morphism compatible
  */
 
+// ── SSR-Safe Guards ────────────────────────────────────────────────────────────
+function isBrowser() {
+  return typeof window !== "undefined" && typeof window.document !== "undefined";
+}
+
+function getCrypto() {
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+    return crypto;
+  }
+  if (typeof window !== "undefined" && window.crypto && window.crypto.getRandomValues) {
+    return window.crypto;
+  }
+  return null;
+}
+
 // ── Configuration ──────────────────────────────────────────────────────────────
 const CONFIG = {
   // Detection thresholds
@@ -43,8 +58,10 @@ const state = {
 // ── Utility Functions ──────────────────────────────────────────────────────────
 
 const secureRandom = () => {
+  const cryptoObj = getCrypto();
+  if (!cryptoObj) return Math.random().toString(36).slice(2);
   const arr = new Uint32Array(4);
-  crypto.getRandomValues(arr);
+  cryptoObj.getRandomValues(arr);
   return Array.from(arr).map(n => n.toString(36)).join("");
 };
 
@@ -58,9 +75,20 @@ const timingSafeCompare = (a, b) => {
 };
 
 const hashString = async (str) => {
+  const cryptoObj = getCrypto();
+  if (!cryptoObj || !cryptoObj.subtle) {
+    // Fallback for environments without subtle crypto
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      const char = str.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash;
+    }
+    return Math.abs(hash).toString(16);
+  }
   const encoder = new TextEncoder();
   const data = encoder.encode(str);
-  const hash = await crypto.subtle.digest("SHA-256", data);
+  const hash = await cryptoObj.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
 };
 
