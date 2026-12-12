@@ -19,7 +19,8 @@ function initials(user) {
 }
 
 // ── LiquidNav ────────────────────────────────────────────────────────────────
-function LiquidNav({ pathname }) {
+function LiquidNav({ pathname, showAdmin }) {
+  const navItems = showAdmin ? [...NAV, { to: "/admin", label: "Admin" }] : NAV;
   const wrapRef = useRef(null);
   const pillRef = useRef(null);
   const stripRef = useRef(null);       // the shimmer overlay inside the pill
@@ -191,7 +192,7 @@ function LiquidNav({ pathname }) {
       ))}
 
       {/* Nav links */}
-      {NAV.map((item) => {
+      {navItems.map((item) => {
         const active = pathname === item.to;
         return (
           <Link
@@ -215,6 +216,20 @@ export default function AppShell({ eyebrow, title, description, actions, childre
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { user, logout } = useAuth();
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && sessionStorage.getItem("admin_unlocked") === "true") {
+      setAdminUnlocked(true);
+    }
+    function handleStorage() {
+      if (typeof window !== "undefined") {
+        setAdminUnlocked(sessionStorage.getItem("admin_unlocked") === "true");
+      }
+    }
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
 
   const handleAnalyzeBrief = (e) => {
     e.preventDefault();
@@ -396,7 +411,7 @@ export default function AppShell({ eyebrow, title, description, actions, childre
             </span>
           </Link>
 
-          <LiquidNav pathname={pathname} />
+          <LiquidNav pathname={pathname} showAdmin={adminUnlocked} />
 
           <div className="flex shrink-0 items-center gap-2">
             <button

@@ -1,5 +1,6 @@
 ﻿import { createRootRouteWithContext, HeadContent, Outlet, Scripts, ScrollRestoration } from "@tanstack/react-router";
-import { Toaster } from "sonner";
+import { useEffect } from "react";
+import { Toaster, toast } from "sonner";
 import { AuthProvider } from "@/lib/AuthContext";
 import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
 import { NotFound } from "@/components/NotFound";
@@ -59,6 +60,22 @@ export const Route = createRootRouteWithContext()({
 
 function RootComponent() {
   useKeyboardShortcuts();
+
+  useEffect(() => {
+    // Anti-reverse engineering deterrent
+    console.warn("⚠️ BriefReady — Unauthorized access to source code is prohibited. All access is logged.");
+    // Devtools detection
+    const checkDevtools = () => {
+      if (window.outerWidth - window.innerWidth > 160) {
+        toast.warning("Developer tools detected", {
+          description: "All access to this application is monitored and logged.",
+        });
+      }
+    };
+    checkDevtools();
+    window.addEventListener("resize", checkDevtools);
+    return () => window.removeEventListener("resize", checkDevtools);
+  }, []);
 
   return (
     <RootDocument>
