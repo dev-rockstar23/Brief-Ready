@@ -10,6 +10,7 @@ const NAV = [
   { to: "/dashboard", label: "Dashboard" },
   { to: "/questions", label: "Questions" },
   { to: "/guide", label: "Guide" },
+  { to: "/settings", label: "Settings" },
 ];
 
 function initials(user) {

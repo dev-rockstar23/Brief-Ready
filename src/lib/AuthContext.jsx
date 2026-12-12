@@ -1,27 +1,23 @@
 import { createContext, useContext, useCallback } from "react";
-import { queryOptions, useQuery } from "@tanstack/react-query";
-
-// Local-only auth: always returns a local dev user, no network call.
-const LOCAL_USER = {
-  id: "local-dev",
-  email: "dev@local.test",
-  full_name: "Local Dev",
-  role: "admin",
-  is_admin: true,
-};
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
 
 // authQuery — shared TanStack Query options.
-// AuthGate.jsx calls context.queryClient.ensureQueryData(authQuery) in beforeLoad.
+// Reads the current session from localStorage via the base44 client.
 export const authQuery = queryOptions({
   queryKey: ["auth", "me"],
-  queryFn: async () => ({ user: LOCAL_USER, error: null }),
-  staleTime: Infinity,
+  queryFn: async () => {
+    const user = await base44.auth.me();
+    return { user: user ?? null, error: null };
+  },
+  staleTime: 1000 * 60 * 5, // 5 min
   retry: false,
 });
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const queryClient = useQueryClient();
   const { data, isLoading } = useQuery(authQuery);
 
   const user = data?.user ?? null;
@@ -29,12 +25,15 @@ export function AuthProvider({ children }) {
   const isAuthenticated = Boolean(user);
   const isLoadingAuth = isLoading;
 
-  const refresh = useCallback(() => {}, []);
+  const refresh = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+  }, [queryClient]);
 
-  const logout = useCallback(() => {
-    // Local dev: nothing to do.
+  const logout = useCallback(async () => {
+    await base44.auth.logout();
+    queryClient.setQueryData(["auth", "me"], { user: null, error: null });
     window.location.href = "/login";
-  }, []);
+  }, [queryClient]);
 
   const navigateToLogin = useCallback(() => {
     const returnTo = encodeURIComponent(window.location.href);
