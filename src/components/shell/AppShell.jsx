@@ -1,5 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
+import { ChatBot } from "@/components/ChatBot";
 import { useCallback, useEffect, useRef, useState } from "react";
 import AuroraBackground from "@/components/glass/AuroraBackground";
 import { CommandPalette } from "@/components/ui/CommandPalette";
@@ -461,6 +462,7 @@ export default function AppShell({ eyebrow, title, description, actions, childre
         </div>
         <main>{children}</main>
       </div>
+      <ChatBot />
     </div>
   );
 }
