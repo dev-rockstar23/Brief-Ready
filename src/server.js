@@ -1,7 +1,7 @@
-import { createStart } from "@tanstack/react-start";
-import { errorCaptureFunctionMiddleware, errorCaptureRequestMiddleware } from "@/lib/error-capture";
+import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
 
-export const startInstance = createStart(() => ({
-  requestMiddleware: [errorCaptureRequestMiddleware],
-  functionMiddleware: [errorCaptureFunctionMiddleware],
-}));
+// TanStack Start dev-server plugin expects: export default { fetch(req) }
+// createStartHandler(defaultStreamHandler) returns the Cloudflare Worker fetch handler.
+export default {
+  fetch: createStartHandler(defaultStreamHandler),
+};
