@@ -1,6 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { secrets } from 'base44:runtime';
 
 const SYSTEM_PROMPT = `You are Brief, the AI assistant for BriefReady — a tool that transforms vague client messages into verified project scopes.
 
@@ -16,12 +15,19 @@ Keep answers short (2-4 sentences max), clear, and actionable. Be friendly but p
 export const chatWithBrief = createServerFn({ method: 'POST' })
   .validator(z.object({ messages: z.array(z.any()).max(20) }))
   .handler(async ({ data }) => {
-    // Try to get API key from secrets (Base44 platform) or fall back to env
-    let apiKey;
+    // Try Base44 platform secrets first, then fall back to Node process.env for local dev
+    let apiKey = null;
     try {
+      const { secrets } = await import('base44:runtime');
       apiKey = secrets.get('OPENAI_API_KEY');
     } catch {
-      apiKey = null;
+      // Not on Base44 platform — use local env
+      apiKey = process.env.OPENAI_API_KEY ?? null;
+    }
+
+    // Fall back to process.env if secrets returned nothing
+    if (!apiKey) {
+      apiKey = process.env.OPENAI_API_KEY ?? null;
     }
 
     if (!apiKey) {
