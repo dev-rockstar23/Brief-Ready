@@ -18,7 +18,6 @@ import RiskDistribution from "@/components/reports/RiskDistribution";
 import WarningSigns from "@/components/reports/WarningSigns";
 import BriefRow from "@/components/dashboard/BriefRow";
 import { listBriefs } from "@/lib/briefStore";
-import { requireAdmin } from "@/lib/roles";
 import { summarize } from "@/lib/briefInsights";
 
 export const Route = createFileRoute("/_authed/risk-reports")({
@@ -28,7 +27,6 @@ export const Route = createFileRoute("/_authed/risk-reports")({
       { name: "description", content: "Aggregated risk scores and recurring warning signs across your client briefs." },
     ],
   }),
-  beforeLoad: requireAdmin,
   component: RiskReportsPage,
 });
 
