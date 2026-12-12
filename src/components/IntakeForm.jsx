@@ -77,7 +77,7 @@ export default function IntakeForm() {
 
           <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5 sm:px-6">
             <div className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+              <span className="status-dot-breath h-1.5 w-1.5 rounded-full" />
               <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Client message</span>
             </div>
             <span className="font-mono text-[11px] tabular-nums text-white/25">{message.length}</span>
