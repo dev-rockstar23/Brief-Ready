@@ -315,6 +315,9 @@ export const SECURITY_HEADERS = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Resource-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "require-corp",
+
+  // HSTS — force HTTPS for 1 year, include subdomains
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
 };
 
 export function addSecurityHeaders(response) {
