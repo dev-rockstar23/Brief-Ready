@@ -120,6 +120,7 @@ function buildControlCharRegex() {
   return new RegExp(`[${chars.join("")}]`);
 }
 const CONTROL_CHARS = buildControlCharRegex();
+export { CONTROL_CHARS };
 
 export function sanitizeForPrompt(input, maxLength = 8000) {
   if (typeof input !== "string") return "";
