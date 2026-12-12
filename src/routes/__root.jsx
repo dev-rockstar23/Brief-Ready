@@ -6,6 +6,7 @@ import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
 import { NotFound } from "@/components/NotFound";
 import PageTransition from "@/components/PageTransition";
 import TargetCursor from "@/components/ui/TargetCursor";
+import { ChatBot } from "@/components/ChatBot";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 
 export const Route = createRootRouteWithContext()({
@@ -98,6 +99,8 @@ function RootComponent() {
         matchRadius
         blendMode="normal"
       />
+      {/* AI Chatbot — visible on every page including homepage */}
+      <ChatBot />
     </RootDocument>
   );
 }
