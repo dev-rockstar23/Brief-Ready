@@ -78,51 +78,41 @@ function RootComponent() {
     });
   }, []);
 
-  // Fetch real IP once on app load, then track every page navigation
+  // Fetch IP once, then track every page navigation with the real IP
   useEffect(() => {
-    // Fetch IP immediately on first load
-    const fetchIP = async () => {
-      const cacheKey = "br_ip_cache";
+    const cacheKey = "br_ip_cache";
+
+    const getIP = async () => {
+      // Already have a real IP cached for this session
       const cached = sessionStorage.getItem(cacheKey);
       if (cached && cached !== "unknown") return cached;
 
-      // Try ipify first — most reliable, no CORS issues
+      // Try ipify
       try {
         const r = await fetch("https://api.ipify.org?format=json");
-        const { ip } = await r.json();
-        if (ip) {
-          sessionStorage.setItem(cacheKey, ip);
-          // Backfill any existing "unknown" visits with the real IP
-          import("@/lib/adminTracking").then(({ backfillIP }) => {
-            if (typeof backfillIP === "function") backfillIP(ip);
-          });
-          return ip;
-        }
-      } catch { /* fall through */ }
+        const data = await r.json();
+        if (data.ip) { sessionStorage.setItem(cacheKey, data.ip); return data.ip; }
+      } catch { /* */ }
 
-      // Fallback: cloudflare trace (no CORS issues, plain text)
+      // Fallback: Cloudflare trace (no CORS issues)
       try {
         const r = await fetch("https://www.cloudflare.com/cdn-cgi/trace");
         const text = await r.text();
-        const match = text.match(/ip=([^\n]+)/);
-        if (match?.[1]) {
-          sessionStorage.setItem(cacheKey, match[1].trim());
-          return match[1].trim();
-        }
-      } catch { /* give up */ }
+        const m = text.match(/ip=([^\n\r]+)/);
+        if (m?.[1]) { sessionStorage.setItem(cacheKey, m[1].trim()); return m[1].trim(); }
+      } catch { /* */ }
 
-      return null;
+      return "unknown";
     };
 
-    fetchIP();
-  }, []);
-
-  // Track every page navigation
-  useEffect(() => {
-    import("@/lib/adminTracking").then(({ trackPageView, logVisit }) => {
-      trackPageView(pathname);
-      const ip = sessionStorage.getItem("br_ip_cache") || "unknown";
-      logVisit(ip, pathname);
+    // Fetch IP then log — IP is always resolved before logVisit is called
+    getIP().then((ip) => {
+      import("@/lib/adminTracking").then(({ trackPageView, logVisit, backfillIP }) => {
+        trackPageView(pathname);
+        logVisit(ip, pathname);
+        // Backfill any old "unknown" entries if we got a real IP
+        if (ip !== "unknown") backfillIP(ip);
+      });
     });
   }, [pathname]);
 

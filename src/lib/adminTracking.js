@@ -139,17 +139,21 @@ export function detectThreats() {
     .sort((a, b) => ({ HIGH: 0, MEDIUM: 1, LOW: 2 }[a.severity] - { HIGH: 0, MEDIUM: 1, LOW: 2 }[b.severity]));
 }
 
+// ── clearUnknownVisits ────────────────────────────────────────────────────────
+export function clearUnknownVisits() {
+  if (!isBrowser()) return;
+  const visits = safeGet("br_visits", []);
+  const filtered = visits.filter((v) => v.ip && v.ip !== "unknown");
+  safeSet("br_visits", filtered);
+}
+
 // ── backfillIP ────────────────────────────────────────────────────────────────
-// When we get the real IP, update any visits that were logged as "unknown"
 export function backfillIP(ip) {
-  if (!isBrowser() || !ip) return;
+  if (!isBrowser() || !ip || ip === "unknown") return;
   const visits = safeGet("br_visits", []);
   let changed = false;
   visits.forEach((v) => {
-    if (v.ip === "unknown") {
-      v.ip = ip;
-      changed = true;
-    }
+    if (v.ip === "unknown" || !v.ip) { v.ip = ip; changed = true; }
   });
   if (changed) safeSet("br_visits", visits);
 }
