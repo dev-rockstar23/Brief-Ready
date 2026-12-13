@@ -29,7 +29,7 @@ export default function VisitorLog() {
   const refresh = useCallback(async () => {
     setLoading(true);
     // Just read stored visits — don't log a new one on manual refresh
-    const data = await getVisits();
+    const data = getVisits();
     setVisits(Array.isArray(data) ? data : []);
     setLoading(false);
   }, []);

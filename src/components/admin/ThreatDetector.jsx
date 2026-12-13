@@ -24,7 +24,7 @@ export default function ThreatDetector() {
   const refresh = async () => {
     setLoading(true);
     try {
-      const data = await detectThreats();
+      const data = detectThreats();
       setThreats(data);
     } catch (err) {
       console.error("[ThreatDetector] Failed to detect threats:", err);

@@ -26,7 +26,7 @@ export default function TrafficPanel() {
   useEffect(() => {
     let mounted = true;
     async function load() {
-      const data = await getTrafficStats();
+      const data = getTrafficStats();
       if (mounted) setStats(data);
     }
     load();

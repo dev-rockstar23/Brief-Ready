@@ -122,13 +122,13 @@ function SecurityStatusCard() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    import("@/lib/adminTracking").then(async (mod) => {
+    import("@/lib/adminTracking").then((mod) => {
       try {
-        const detectedThreats = await mod.detectThreats();
+        const detectedThreats = mod.detectThreats();
         setThreats(Array.isArray(detectedThreats) ? detectedThreats : []);
       } catch { setThreats([]); }
       try {
-        const stats = await mod.getTrafficStats();
+        const stats = mod.getTrafficStats();
         setVisits(stats?.totalViews || 0);
       } catch { setVisits(0); }
     });

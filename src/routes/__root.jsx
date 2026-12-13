@@ -80,34 +80,37 @@ function RootComponent() {
 
   // Track every page navigation + log visitor IP (CLIENT ONLY)
   useEffect(() => {
-    import("@/lib/adminTracking").then(async ({ trackPageView, logVisit }) => {
-      await trackPageView(pathname);
+    import("@/lib/adminTracking").then(({ trackPageView, logVisit }) => {
+      trackPageView(pathname);
       const cacheKey = "br_ip_cache";
       const cached = sessionStorage.getItem(cacheKey);
       if (cached && cached !== "unknown") {
-        await logVisit(cached, pathname);
+        logVisit(cached, pathname);
       } else {
-        // Try multiple IP services in order
-        const ipServices = [
-          "https://api.ipify.org?format=json",
-          "https://api4.my-ip.io/ip.json",
-          "https://ipapi.co/json/",
-        ];
-        let ip = null;
-        for (const url of ipServices) {
-          try {
-            const r = await fetch(url, { signal: AbortSignal.timeout(3000) });
-            const data = await r.json();
-            ip = data.ip || data.IPv4 || null;
-            if (ip) break;
-          } catch { /* try next */ }
-        }
-        if (ip) {
-          sessionStorage.setItem(cacheKey, ip);
-          await logVisit(ip, pathname);
-        } else {
-          await logVisit("unknown", pathname);
-        }
+        // Try multiple IP services with timeout
+        const tryFetch = async () => {
+          const services = [
+            "https://api.ipify.org?format=json",
+            "https://api4.my-ip.io/ip.json",
+          ];
+          for (const url of services) {
+            try {
+              const ctrl = new AbortController();
+              const tid = setTimeout(() => ctrl.abort(), 3000);
+              const r = await fetch(url, { signal: ctrl.signal });
+              clearTimeout(tid);
+              const data = await r.json();
+              const ip = data.ip || data.IPv4 || null;
+              if (ip) {
+                sessionStorage.setItem(cacheKey, ip);
+                logVisit(ip, pathname);
+                return;
+              }
+            } catch { /* try next */ }
+          }
+          logVisit("unknown", pathname);
+        };
+        tryFetch();
       }
     });
   }, [pathname]);
@@ -120,9 +123,9 @@ function RootComponent() {
       </AuthProvider>
       {/* Custom cursor — orange brackets, white dot, locks onto all interactive elements */}
       <TargetCursor
-        spinDuration={2}
+        spinDuration={3}
         hideDefaultCursor
-        parallaxOn
+        parallaxOn={false}
         cursorColor="#ff6b35"
         targetSelector="a, button, [role='button'], input, textarea, select, label, .cursor-target"
         dotSize={4}
