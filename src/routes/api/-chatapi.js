@@ -9,26 +9,23 @@ Help users with:
 Keep answers short (2-4 sentences), clear, and friendly.`;
 
 export const APIRoute = createAPIFileRoute("/api/chatapi")({
-  POST: async ({ request }) => {
+  POST: async ({ request, context }) => {
     let apiKey = null;
 
-    // Try Base44 secrets first, then Cloudflare env bindings, then Node process.env
+    // 1. Cloudflare Workers / wrangler vars (works in both local dev + production)
     try {
-      const { secrets } = await import("base44:runtime");
-      apiKey = secrets.get("OPENAI_API_KEY");
-    } catch {
-      // not on platform
-    }
+      apiKey = context?.env?.OPENAI_API_KEY ?? null;
+    } catch { /* */ }
 
-    // Cloudflare Workers: env is available via import.meta.env or globalThis
+    // 2. Base44 platform secrets
     if (!apiKey) {
       try {
-        // eslint-disable-next-line no-undef
-        apiKey = import.meta.env?.OPENAI_API_KEY ?? null;
-      } catch { /* */ }
+        const { secrets } = await import("base44:runtime");
+        apiKey = secrets.get("OPENAI_API_KEY");
+      } catch { /* not on platform */ }
     }
 
-    // Node.js / local dev fallback
+    // 3. Node process.env (plain Vite dev fallback)
     if (!apiKey && typeof process !== "undefined") {
       apiKey = process.env?.OPENAI_API_KEY ?? null;
     }

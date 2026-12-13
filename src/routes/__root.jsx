@@ -78,40 +78,51 @@ function RootComponent() {
     });
   }, []);
 
-  // Track every page navigation + log visitor IP (CLIENT ONLY)
+  // Fetch real IP once on app load, then track every page navigation
+  useEffect(() => {
+    // Fetch IP immediately on first load
+    const fetchIP = async () => {
+      const cacheKey = "br_ip_cache";
+      const cached = sessionStorage.getItem(cacheKey);
+      if (cached && cached !== "unknown") return cached;
+
+      // Try ipify first — most reliable, no CORS issues
+      try {
+        const r = await fetch("https://api.ipify.org?format=json");
+        const { ip } = await r.json();
+        if (ip) {
+          sessionStorage.setItem(cacheKey, ip);
+          // Backfill any existing "unknown" visits with the real IP
+          import("@/lib/adminTracking").then(({ backfillIP }) => {
+            if (typeof backfillIP === "function") backfillIP(ip);
+          });
+          return ip;
+        }
+      } catch { /* fall through */ }
+
+      // Fallback: cloudflare trace (no CORS issues, plain text)
+      try {
+        const r = await fetch("https://www.cloudflare.com/cdn-cgi/trace");
+        const text = await r.text();
+        const match = text.match(/ip=([^\n]+)/);
+        if (match?.[1]) {
+          sessionStorage.setItem(cacheKey, match[1].trim());
+          return match[1].trim();
+        }
+      } catch { /* give up */ }
+
+      return null;
+    };
+
+    fetchIP();
+  }, []);
+
+  // Track every page navigation
   useEffect(() => {
     import("@/lib/adminTracking").then(({ trackPageView, logVisit }) => {
       trackPageView(pathname);
-      const cacheKey = "br_ip_cache";
-      const cached = sessionStorage.getItem(cacheKey);
-      if (cached && cached !== "unknown") {
-        logVisit(cached, pathname);
-      } else {
-        // Try multiple IP services with timeout
-        const tryFetch = async () => {
-          const services = [
-            "https://api.ipify.org?format=json",
-            "https://api4.my-ip.io/ip.json",
-          ];
-          for (const url of services) {
-            try {
-              const ctrl = new AbortController();
-              const tid = setTimeout(() => ctrl.abort(), 3000);
-              const r = await fetch(url, { signal: ctrl.signal });
-              clearTimeout(tid);
-              const data = await r.json();
-              const ip = data.ip || data.IPv4 || null;
-              if (ip) {
-                sessionStorage.setItem(cacheKey, ip);
-                logVisit(ip, pathname);
-                return;
-              }
-            } catch { /* try next */ }
-          }
-          logVisit("unknown", pathname);
-        };
-        tryFetch();
-      }
+      const ip = sessionStorage.getItem("br_ip_cache") || "unknown";
+      logVisit(ip, pathname);
     });
   }, [pathname]);
 

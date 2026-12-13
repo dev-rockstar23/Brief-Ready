@@ -28,7 +28,12 @@ export default function VisitorLog() {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    // Just read stored visits — don't log a new one on manual refresh
+    // If we have a real IP in session, backfill any unknowns first
+    const cachedIp = sessionStorage.getItem("br_ip_cache");
+    if (cachedIp && cachedIp !== "unknown") {
+      const { backfillIP } = await import("@/lib/adminTracking");
+      if (typeof backfillIP === "function") backfillIP(cachedIp);
+    }
     const data = getVisits();
     setVisits(Array.isArray(data) ? data : []);
     setLoading(false);
