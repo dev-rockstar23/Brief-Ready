@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Lock, Eye, EyeOff, Shield } from "lucide-react";
 import { auditLog, AUDIT_EVENTS } from "@/lib/security";
 
-const ADMIN_PASSWORD_HASH = "b5d5d9f8c4e3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8"; // SHA-256 of secure password
+const ADMIN_PASSWORD_HASH = "8c603e7ce194f74c021c3eac283a6dc6fba45faf78a52df9e271ae40ffd516b0"; // SHA-256 of "BriefReady"
 
 export default function AdminPasswordGate({ onUnlock }) {
   const [password, setPassword] = useState("");
