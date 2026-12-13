@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { RefreshCw } from "lucide-react";
-import { getVisits, logVisit } from "@/lib/adminTracking";
+import { getVisits } from "@/lib/adminTracking";
 import SpecularButton from "@/components/ui/SpecularButton";
 
 function parseBrowser(ua) {
@@ -28,15 +28,9 @@ export default function VisitorLog() {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    try {
-      const res = await fetch("https://api.ipify.org?format=json");
-      const { ip } = await res.json();
-      await logVisit(ip, typeof window !== "undefined" ? window.location.pathname : "/");
-    } catch {
-      await logVisit("unknown", typeof window !== "undefined" ? window.location.pathname : "/");
-    }
+    // Just read stored visits — don't log a new one on manual refresh
     const data = await getVisits();
-    setVisits(data);
+    setVisits(Array.isArray(data) ? data : []);
     setLoading(false);
   }, []);
 

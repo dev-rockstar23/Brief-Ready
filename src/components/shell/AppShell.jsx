@@ -3,6 +3,7 @@ import { LogOut } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import AuroraBackground from "@/components/glass/AuroraBackground";
 import { CommandPalette } from "@/components/ui/CommandPalette";
+import TechText from '@/components/ui/TechText';
 import { useAuth } from "@/lib/AuthContext";
 import { cn } from "@/lib/utils";
 
@@ -407,10 +408,29 @@ export default function AppShell({ eyebrow, title, description, actions, childre
               <span className="app-logo-block app-logo-block--bl rounded-[3px] bg-white/30" />
               <span className="app-logo-block app-logo-block--br rounded-[3px] bg-primary" />
             </span>
-            <span className="app-wordmark-gradient font-pricedown text-[18px] font-black tracking-tight">
-              Brief Ready
-            </span>
-          </Link>
+            <div style={{width: '160px', height: '32px', position: 'relative'}}>
+              <TechText
+                text="Brief Ready"
+                fontSize={22}
+                fontWeight={900}
+                fontFamily="Pricedown Bl, sans-serif"
+                color="currentColor"
+                accentColor="#ff6b35"
+                reveal="letter"
+                specks={8}
+                dashLength={3}
+                dashGap={2}
+                sweep={true}
+                speed={0.8}
+                clickKick={true}
+                intro="none"
+                guides={false}
+                selection={true}
+                labels={false}
+                draggable={true}
+                bounce={0.4}
+              />
+            </div>          </Link>
 
           <LiquidNav pathname={pathname} showAdmin={adminUnlocked} />
 

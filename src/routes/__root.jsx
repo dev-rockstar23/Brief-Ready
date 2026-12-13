@@ -84,16 +84,30 @@ function RootComponent() {
       await trackPageView(pathname);
       const cacheKey = "br_ip_cache";
       const cached = sessionStorage.getItem(cacheKey);
-      if (cached) {
+      if (cached && cached !== "unknown") {
         await logVisit(cached, pathname);
       } else {
-        fetch("https://api.ipify.org?format=json")
-          .then((r) => r.json())
-          .then(async ({ ip }) => {
-            sessionStorage.setItem(cacheKey, ip);
-            await logVisit(ip, pathname);
-          })
-          .catch(async () => { await logVisit("unknown", pathname); });
+        // Try multiple IP services in order
+        const ipServices = [
+          "https://api.ipify.org?format=json",
+          "https://api4.my-ip.io/ip.json",
+          "https://ipapi.co/json/",
+        ];
+        let ip = null;
+        for (const url of ipServices) {
+          try {
+            const r = await fetch(url, { signal: AbortSignal.timeout(3000) });
+            const data = await r.json();
+            ip = data.ip || data.IPv4 || null;
+            if (ip) break;
+          } catch { /* try next */ }
+        }
+        if (ip) {
+          sessionStorage.setItem(cacheKey, ip);
+          await logVisit(ip, pathname);
+        } else {
+          await logVisit("unknown", pathname);
+        }
       }
     });
   }, [pathname]);
