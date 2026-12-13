@@ -80,23 +80,20 @@ function RootComponent() {
 
   // Track every page navigation + log visitor IP (CLIENT ONLY)
   useEffect(() => {
-    // This runs ONLY in browser - useEffect doesn't run during SSR
-    // Lazy import adminTracking to avoid SSR issues with crypto.subtle
-    import("@/lib/adminTracking").then(({ trackPageView, logVisit }) => {
-      trackPageView(pathname);
-      // Fetch IP and log the visit (cached per session to avoid flooding)
+    import("@/lib/adminTracking").then(async ({ trackPageView, logVisit }) => {
+      await trackPageView(pathname);
       const cacheKey = "br_ip_cache";
       const cached = sessionStorage.getItem(cacheKey);
       if (cached) {
-        logVisit(cached, pathname);
+        await logVisit(cached, pathname);
       } else {
         fetch("https://api.ipify.org?format=json")
           .then((r) => r.json())
-          .then(({ ip }) => {
+          .then(async ({ ip }) => {
             sessionStorage.setItem(cacheKey, ip);
-            logVisit(ip, pathname);
+            await logVisit(ip, pathname);
           })
-          .catch(() => logVisit("unknown", pathname));
+          .catch(async () => { await logVisit("unknown", pathname); });
       }
     });
   }, [pathname]);
