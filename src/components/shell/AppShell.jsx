@@ -389,27 +389,29 @@ export default function AppShell({ eyebrow, title, description, actions, childre
               <span className="app-logo-block app-logo-block--bl rounded-[3px] bg-white/30" />
               <span className="app-logo-block app-logo-block--br rounded-[3px] bg-primary" />
             </span>
-            <div style={{width: '160px', height: '32px', position: 'relative'}}>
+            <div style={{ width: '170px', height: '34px', position: 'relative' }}>
               <TechText
                 text="Brief Ready"
                 fontSize={22}
                 fontWeight={900}
                 fontFamily="Pricedown Bl, sans-serif"
-                color="currentColor"
-                accentColor="#ff6b35"
+                color="#f4f1ec"
+                accentColor="#ff780a"
                 reveal="letter"
-                specks={8}
+                specks={10}
                 dashLength={3}
                 dashGap={2}
+                strokeWidth={1.5}
                 sweep={true}
-                speed={0.8}
+                speed={0.7}
                 clickKick={true}
                 intro="none"
                 guides={false}
                 selection={true}
                 labels={false}
                 draggable={true}
-                bounce={0.4}
+                bounce={0.5}
+                letterSpacing={-0.02}
               />
             </div>          </Link>
 

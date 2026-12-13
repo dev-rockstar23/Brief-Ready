@@ -6,8 +6,9 @@ import { toast } from "sonner";
 import BriefEditor from "@/components/workspace/BriefEditor";
 import DeliverableList from "@/components/workspace/DeliverableList";
 import QuestionList from "@/components/workspace/QuestionList";
+import CodeCopyBlock from "@/components/ui/CodeCopyBlock";
 import { briefToMarkdown, briefToJson, briefToText } from "@/lib/briefMarkdown";
-import { exportFormatMeta, readPrefs } from "@/lib/prefs";
+import { readPrefs } from "@/lib/prefs";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,13 +24,22 @@ export const Route = createFileRoute("/_authed/briefs/$briefId/brief")({
 function BriefPage() {
   const { brief, updateBrief } = useBrief();
   const [format, setFormat] = useState("markdown");
-  const formatMeta = exportFormatMeta(format);
+  const [previewFormat, setPreviewFormat] = useState("markdown");
 
   useEffect(() => {
     setFormat(readPrefs().exportFormat);
   }, []);
 
   const doc = brief.brief;
+
+  const previewCode = previewFormat === "json"
+    ? briefToJson(brief)
+    : previewFormat === "text"
+      ? briefToText(brief)
+      : briefToMarkdown(brief);
+
+  const previewFilename = previewFormat === "json" ? "brief.json" : previewFormat === "text" ? "brief.txt" : "brief.md";
+  const previewLang = previewFormat === "json" ? "json" : "js";
 
   if (!doc) {
     return (
@@ -125,6 +135,34 @@ function BriefPage() {
             </p>
           </div>
         </div>
+      </div>
+
+      {/* ── Export Preview ── */}
+      <div className="mt-6">
+        <div className="mb-3 flex items-center justify-between">
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-primary">Export Preview</p>
+          <div className="flex gap-1">
+            {[["markdown", "MD"], ["json", "JSON"], ["text", "TXT"]].map(([fmt, label]) => (
+              <button
+                key={fmt}
+                type="button"
+                onClick={() => setPreviewFormat(fmt)}
+                className={`rounded-full px-3 py-1 text-[11px] font-mono transition-colors ${
+                  previewFormat === fmt
+                    ? "bg-primary/20 text-primary"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <CodeCopyBlock
+          code={previewCode}
+          language={previewLang}
+          filename={previewFilename}
+        />
       </div>
     </div>
   );
