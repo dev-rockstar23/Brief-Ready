@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, CircleDashed, HelpCircle } from "lucide-react
 import AppShell from "@/components/shell/AppShell";
 import GuideSteps from "@/components/guide/GuideSteps";
 import GuideScoring from "@/components/guide/GuideScoring";
+import CodeCopyBlock from '@/components/ui/CodeCopyBlock';
 import { useAuth } from "@/lib/AuthContext";
 import { isAdmin } from "@/lib/roles";
 
@@ -75,6 +76,37 @@ function GuidePage() {
         <div className="space-y-3">
           <GuideSteps />
           <GuideScoring />
+          <section className="glass rounded-3xl p-5">
+            <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">Brief format example</p>
+            <p className="mt-2 mb-4 text-[12px] text-muted-foreground leading-relaxed">
+              A well-formed brief has explicit scope, a single budget number, and a deadline. Copy this structure for your next intake.
+            </p>
+            <CodeCopyBlock
+              filename="brief.js"
+              language="js"
+              code={`const brief = {
+  client: "Acme Corp",
+  project: "E-commerce checkout redesign",
+  goals: [
+    "Reduce cart abandonment by 15%",
+    "Add Apple Pay and Google Pay support",
+    "Mobile-first responsive layout",
+  ],
+  scopeIn: [
+    "Redesign /cart and /checkout pages",
+    "Integrate Stripe payment gateway",
+    "A/B test two checkout flows",
+  ],
+  scopeOut: [
+    "Backend inventory system",
+    "Email receipt templates",
+  ],
+  budget: 12000, // USD, fixed
+  deadline: "2025-09-01",
+  successMetric: "Checkout conversion >= 68%",
+};`}
+            />
+          </section>
         </div>
 
         <aside className="space-y-3">

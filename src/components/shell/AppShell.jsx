@@ -275,25 +275,6 @@ export default function AppShell({ eyebrow, title, description, actions, childre
       <CommandPalette open={commandPaletteOpen} setOpen={setCommandPaletteOpen} />
 
       <style>{`
-        /* ── Pricedown wordmark ── */
-        @keyframes app-brand-sweep {
-          0%   { background-position: -200% center; }
-          100% { background-position: 200% center;  }
-        }
-        .app-wordmark-gradient {
-          background: linear-gradient(
-            105deg,
-            #f4f1ec 0%, #f4f1ec 30%,
-            #ff780a 44%, #fff8f0 50%,
-            #ff780a 56%, #f4f1ec 70%, #f4f1ec 100%
-          );
-          background-size: 200% auto;
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-          animation: app-brand-sweep 3.6s linear infinite;
-        }
-
         /* ── 4-block logo ── */
         .app-logo-block {
           transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1),
