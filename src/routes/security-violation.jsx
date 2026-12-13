@@ -13,8 +13,7 @@ export const Route = createFileRoute("/security-violation")({
   component: SecurityViolationPage,
 });
 
-export default function SecurityViolationPage() {
-  return (
+function SecurityViolationPage() {  return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="glass glass-tint rounded-3xl p-8 md:p-12 max-w-md w-full text-center">
         <div className="mx-auto mb-6 w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">

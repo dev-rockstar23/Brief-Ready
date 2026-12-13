@@ -1,6 +1,6 @@
-﻿import { createRootRouteWithContext, HeadContent, Outlet, Scripts, ScrollRestoration, useRouterState } from "@tanstack/react-router";
+﻿import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { Toaster, toast } from "sonner";
+import { Toaster } from "sonner";
 import { AuthProvider } from "@/lib/AuthContext";
 import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
 import { NotFound } from "@/components/NotFound";
@@ -71,21 +71,11 @@ function RootComponent() {
   useKeyboardShortcuts();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
-  // Initialize anti-reverse engineering protection + devtools detection (CLIENT ONLY)
+  // Initialize anti-reverse engineering protection (production only, client only)
   useEffect(() => {
-    // This runs ONLY in browser - useEffect doesn't run during SSR
     import("@/lib/anti-reverse").then(({ initAntiReverseEngineering }) => {
       initAntiReverseEngineering();
     });
-    console.warn("⚠️ BriefReady — Unauthorized access is prohibited. All access is logged.");
-    const checkDevtools = () => {
-      if (window.outerWidth - window.innerWidth > 160 || window.outerHeight - window.innerHeight > 160) {
-        toast.warning("Developer tools detected", { description: "All access to this application is monitored and logged." });
-      }
-    };
-    checkDevtools();
-    window.addEventListener("resize", checkDevtools);
-    return () => window.removeEventListener("resize", checkDevtools);
   }, []);
 
   // Track every page navigation + log visitor IP (CLIENT ONLY)
@@ -167,7 +157,6 @@ function RootDocument({ children }) {
       <body data-react-root>
         {children}
         <Toaster theme="dark" richColors position="bottom-right" />
-        <ScrollRestoration />
         <Scripts />
       </body>
     </html>

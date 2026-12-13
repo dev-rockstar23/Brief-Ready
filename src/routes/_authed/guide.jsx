@@ -53,7 +53,7 @@ const TRAPS = [
   "Approving findings you have not read because the summary looked fine.",
 ];
 
-export default function GuidePage() {
+function GuidePage() {
   const { user } = useAuth();
 
   return (
