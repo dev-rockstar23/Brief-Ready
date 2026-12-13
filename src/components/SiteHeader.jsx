@@ -2,7 +2,6 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { cn } from "@/lib/utils";
-import TechText from '@/components/ui/TechText';
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard" },
@@ -38,34 +37,13 @@ function BlockLogo() {
   );
 }
 
-// ── Animated wordmark — Pricedown font + TechText interactive effects ─────────
+// ── Animated wordmark ─────────────────────────────────────────────────────────
+// A diagonal stripe of orange-to-white colour sweeps across the text on a loop.
 function BriefReadyWordmark() {
   return (
-    <div style={{ width: '170px', height: '34px', position: 'relative' }}>
-      <TechText
-        text="Brief Ready"
-        fontSize={22}
-        fontWeight={900}
-        fontFamily="Pricedown Bl, sans-serif"
-        color="#f4f1ec"
-        accentColor="#ff780a"
-        reveal="letter"
-        specks={10}
-        dashLength={3}
-        dashGap={2}
-        strokeWidth={1.5}
-        sweep={true}
-        speed={0.7}
-        clickKick={true}
-        intro="none"
-        guides={false}
-        selection={true}
-        labels={false}
-        draggable={true}
-        bounce={0.5}
-        letterSpacing={-0.02}
-      />
-    </div>
+    <span className="wordmark-gradient font-pricedown text-[18px] font-black tracking-tight">
+      Brief Ready
+    </span>
   );
 }
 
@@ -91,6 +69,29 @@ export default function SiteHeader() {
     <>
       {/* Inject keyframe styles once */}
       <style>{`
+        /* ── Wordmark gradient sweep ── */
+        @keyframes brand-sweep {
+          0%   { background-position: -200% center; }
+          100% { background-position: 200% center;  }
+        }
+        .wordmark-gradient {
+          background: linear-gradient(
+            105deg,
+            #f4f1ec 0%,
+            #f4f1ec 30%,
+            #ff780a 44%,
+            #fff8f0 50%,
+            #ff780a 56%,
+            #f4f1ec 70%,
+            #f4f1ec 100%
+          );
+          background-size: 200% auto;
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          background-clip: text;
+          animation: brand-sweep 3.6s linear infinite;
+        }
+
         /* ── 4-block logo open/close ── */
         .logo-block {
           transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1),
