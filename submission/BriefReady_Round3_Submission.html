@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BriefReady — Round 3 Submission | Team Nexora</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --orange: #ff6b35;
+    --orange-dark: #d94d1a;
+    --bg: #ffffff;
+    --bg2: #f8f9fa;
+    --bg3: #f0f2f5;
+    --text: #0a0a0f;
+    --text2: #3d3d4a;
+    --text3: #6b6b7a;
+    --border: #e2e4e9;
+    --success: #16a34a;
+    --warn: #d97706;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    font-size: 14px;
+  }
+
+  /* ── Cover Page ── */
+  .cover {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #0a0a0f 0%, #1a0a00 50%, #0f0f1a 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 40px;
+    text-align: center;
+    page-break-after: always;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cover::before {
+    content: '';
+    position: absolute;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(255,107,53,0.15) 0%, transparent 70%);
+    top: -100px; right: -100px;
+  }
+
+  .cover::after {
+    content: '';
+    position: absolute;
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(255,107,53,0.08) 0%, transparent 70%);
+    bottom: -50px; left: -50px;
+  }
+
+  .cover-logo {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 48px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .cover-blocks {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    width: 44px; height: 44px;
+  }
+
+  .cover-blocks span {
+    border-radius: 4px;
+  }
+  .cover-blocks span:nth-child(1) { background: #ff6b35; }
+  .cover-blocks span:nth-child(2) { background: rgba(255,255,255,0.3); }
+  .cover-blocks span:nth-child(3) { background: rgba(255,255,255,0.3); }
+  .cover-blocks span:nth-child(4) { background: #ff6b35; }
+
+  .cover-wordmark {
+    font-size: 28px;
+    font-weight: 900;
+    color: #f4f1ec;
+    letter-spacing: -0.02em;
+  }
+
+  .cover-wordmark span { color: #ff6b35; }
+
+  .cover h1 {
+    font-size: 56px;
+    font-weight: 900;
+    color: #f4f1ec;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    margin-bottom: 20px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .cover h1 em {
+    font-style: normal;
+    background: linear-gradient(90deg, #ff6b35, #ffd060, #ff6b35);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .cover-sub {
+    font-size: 20px;
+    color: rgba(255,255,255,0.55);
+    max-width: 540px;
+    margin-bottom: 60px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .cover-badges {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 60px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .badge {
+    background: rgba(255,107,53,0.15);
+    border: 1px solid rgba(255,107,53,0.3);
+    color: #ff9166;
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .cover-team {
+    position: relative;
+    z-index: 1;
+    border-top: 1px solid rgba(255,255,255,0.1);
+    padding-top: 32px;
+    width: 100%;
+    max-width: 480px;
+  }
+
+  .cover-team p {
+    color: rgba(255,255,255,0.4);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    margin-bottom: 12px;
+  }
+
+  .team-names {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .team-names span {
+    color: rgba(255,255,255,0.75);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .cover-links {
+    margin-top: 20px;
+    display: flex;
+    gap: 24px;
+    justify-content: center;
+  }
+
+  .cover-links a {
+    color: #ff6b35;
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    text-decoration: none;
+  }
+
+  /* ── Page Layout ── */
+  .page {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 60px 40px;
+    page-break-after: always;
+  }
+
+  .page:last-child { page-break-after: auto; }
+
+  /* ── Section Headers ── */
+  .section-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #ff6b35;
+    margin-bottom: 8px;
+  }
+
+  h2 {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    margin-bottom: 24px;
+  }
+
+  h3 {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 12px;
+    margin-top: 32px;
+  }
+
+  h4 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 8px;
+    margin-top: 20px;
+  }
+
+  p { color: var(--text2); margin-bottom: 12px; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-bottom: 16px;
+  }
+
+  .card-orange {
+    background: linear-gradient(135deg, rgba(255,107,53,0.08) 0%, rgba(255,107,53,0.03) 100%);
+    border-color: rgba(255,107,53,0.2);
+  }
+
+  /* ── Grid layouts ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+  /* ── Feature list ── */
+  .feature-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .feature-item:last-child { border-bottom: none; }
+
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #ff6b35;
+    margin-top: 6px;
+    flex-shrink: 0;
+  }
+
+  .dot-green { background: #16a34a; }
+  .dot-blue { background: #2563eb; }
+  .dot-purple { background: #7c3aed; }
+
+  /* ── Stats ── */
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 24px 0; }
+
+  .stat {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+
+  .stat-num {
+    font-size: 32px;
+    font-weight: 900;
+    color: #ff6b35;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  /* ── Tech stack ── */
+  .tech-pill {
+    display: inline-block;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text2);
+    margin: 3px;
+  }
+
+  /* ── Improvement boxes ── */
+  .improvement {
+    border-left: 3px solid #ff6b35;
+    padding: 16px 20px;
+    background: var(--bg2);
+    border-radius: 0 8px 8px 0;
+    margin-bottom: 16px;
+  }
+
+  .improvement-num {
+    font-size: 10px;
+    font-weight: 700;
+    color: #ff6b35;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .improvement h4 { margin: 0 0 6px; }
+
+  /* ── Table ── */
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+  th {
+    background: var(--bg3);
+    text-align: left;
+    padding: 10px 14px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text3);
+    font-weight: 600;
+  }
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text2);
+    font-size: 13px;
+  }
+  tr:last-child td { border-bottom: none; }
+
+  /* ── Score ── */
+  .score-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .score-row:last-child { border-bottom: none; }
+  .score-bar-wrap { flex: 1; margin: 0 16px; height: 6px; background: var(--bg3); border-radius: 999px; overflow: hidden; }
+  .score-bar { height: 100%; background: linear-gradient(90deg, #ff6b35, #ffd060); border-radius: 999px; }
+  .score-num { font-weight: 700; color: #ff6b35; font-size: 15px; min-width: 40px; text-align: right; }
+
+  /* ── Roadmap ── */
+  .timeline { position: relative; padding-left: 24px; }
+  .timeline::before { content: ''; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 2px; background: var(--border); }
+  .timeline-item { position: relative; margin-bottom: 24px; }
+  .timeline-dot { position: absolute; left: -24px; top: 4px; width: 14px; height: 14px; border-radius: 50%; background: #ff6b35; border: 2px solid white; box-shadow: 0 0 0 2px #ff6b35; }
+  .timeline-dot.future { background: white; }
+
+  /* ── Print ── */
+  @media print {
+    body { font-size: 12px; }
+    .cover { min-height: auto; padding: 80px 40px; }
+    .page { padding: 40px; }
+    h2 { font-size: 26px; }
+    .cover h1 { font-size: 44px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════
+     COVER PAGE
+══════════════════════════════════════════════════════════ -->
+<div class="cover">
+  <div class="cover-logo">
+    <div class="cover-blocks">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <span class="cover-wordmark">Brief <span>Ready</span></span>
+  </div>
+
+  <h1>Turn Vague Briefs<br/>Into <em>Verified Scope</em></h1>
+  <p class="cover-sub">AI-powered project brief analysis that extracts requirements, scores risk, and generates the exact questions to ask before the kickoff call.</p>
+
+  <div class="cover-badges">
+    <span class="badge">Round 3 Submission</span>
+    <span class="badge">CodeWithPune Hackathon</span>
+    <span class="badge">Web Application</span>
+  </div>
+
+  <div class="cover-team">
+    <p>Team Nexora</p>
+    <div class="team-names">
+      <span>Roshan</span>
+      <span>Amey</span>
+      <span>Pradnya</span>
+      <span>Riya</span>
+    </div>
+    <div class="cover-links">
+      <a href="https://base44-tanstack-app.roshandas1451.workers.dev">🌐 Live App</a>
+      <a href="https://github.com/ROSHANYtk/Brief-Ready">⬡ GitHub</a>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     PAGE 1 — PRODUCT OVERVIEW
+══════════════════════════════════════════════════════════ -->
+<div class="page">
+  <div class="section-label">Product Overview</div>
+  <h2>What is BriefReady?</h2>
+
+  <p>BriefReady solves one of the most expensive problems in freelancing and agency work: <strong>vague client briefs.</strong> When a client says "make it premium but warm, budget is flexible" — that's not a brief. It's a minefield.</p>
+
+  <p>BriefReady takes that raw client message, runs it through AI analysis, and returns three things a professional needs before writing a single line of code or design:</p>
+
+  <div class="grid-3" style="margin: 24px 0;">
+    <div class="card card-orange" style="text-align:center;">
+      <div style="font-size:28px; margin-bottom:8px;">✅</div>
+      <strong>Verified Requirements</strong>
+      <p style="font-size:12px; margin-top:6px;">Every requirement traced to a verbatim quote. Confirmed, Unclear, or Missing.</p>
+    </div>
+    <div class="card card-orange" style="text-align:center;">
+      <div style="font-size:28px; margin-bottom:8px;">🎯</div>
+      <strong>Risk Score</strong>
+      <p style="font-size:12px; margin-top:6px;">Rules-based radar showing where the brief is solid and where it will bite you later.</p>
+    </div>
+    <div class="card card-orange" style="text-align:center;">
+      <div style="font-size:28px; margin-bottom:8px;">❓</div>
+      <strong>Clarifying Questions</strong>
+      <p style="font-size:12px; margin-top:6px;">The exact questions to send before the kickoff call, prioritised by risk impact.</p>
+    </div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat"><div class="stat-num">27+</div><div class="stat-label">Features Built</div></div>
+    <div class="stat"><div class="stat-num">3</div><div class="stat-label">AI Providers</div></div>
+    <div class="stat"><div class="stat-num">100%</div><div class="stat-label">Lint Pass Rate</div></div>
+    <div class="stat"><div class="stat-num">0</div><div class="stat-label">Build Errors</div></div>
+  </div>
+
+  <h3>Target Users</h3>
+  <div class="grid-2">
+    <div class="card"><strong>🚀 Founders</strong><br/><span style="color:var(--text3); font-size:13px;">Shipping their first product, need clarity before spending money</span></div>
+    <div class="card"><strong>🏢 Agencies</strong><br/><span style="color:var(--text3); font-size:13px;">Client intake before kickoff, reduce scope creep and change requests</span></div>
+    <div class="card"><strong>💼 Consultants</strong><br/><span style="color:var(--text3); font-size:13px;">Proposal writing, verifying assumptions before quoting</span></div>
+    <div class="card"><strong>🎨 Freelancers</strong><br/><span style="color:var(--text3); font-size:13px;">Protecting themselves from the "that's not what I meant" conversation</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     PAGE 2 — ROUND 2 IMPROVEMENTS (THE 3 COMMITMENTS)
+══════════════════════════════════════════════════════════ -->
+<div class="page">
+  <div class="section-label">Round 2 → Round 3</div>
+  <h2>The Three Improvements Delivered</h2>
+
+  <div class="improvement">
+    <div class="improvement-num">Improvement 01 / UI Enhancement</div>
+    <h4>Premium Visual Design System</h4>
+    <p style="margin:0; font-size:13px;">Complete redesign from generic UI to a luxury dark-theme product. Implemented React Bits WebGL SpecularButton with real-time orange glow effects, Pricedown custom font with animated gradient sweep, liquid morphing navigation between pages, animated 404 page, breathing status indicator, and TargetCursor with orange brackets that snap to all interactive elements.</p>
+    <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
+      <span class="tech-pill">WebGL Canvas</span>
+      <span class="tech-pill">Spring Physics</span>
+      <span class="tech-pill">CSS Keyframes</span>
+      <span class="tech-pill">React Bits</span>
+    </div>
+  </div>
+
+  <div class="improvement">
+    <div class="improvement-num">Improvement 02 / Admin Dashboard</div>
+    <h4>Professional Admin Security Panel</h4>
+    <p style="margin:0; font-size:13px;">Built a full admin panel accessible at /admin, password-protected (SHA-256 hashed). Includes real-time traffic analytics with Recharts (page views, hourly trends, top pages), IP visitor log tracking all pages visited with real IP detection via ipify.org + Cloudflare CDN trace fallback, registered users table, and security status overview.</p>
+    <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
+      <span class="tech-pill">SHA-256 Password Gate</span>
+      <span class="tech-pill">Recharts</span>
+      <span class="tech-pill">IP Geolocation</span>
+      <span class="tech-pill">localStorage Analytics</span>
+    </div>
+  </div>
+
+  <div class="improvement">
+    <div class="improvement-num">Improvement 03 / Cyber Security SOC</div>
+    <h4>Security Operations Centre (Small Scale)</h4>
+    <p style="margin:0; font-size:13px;">Implemented application-layer security: in-memory rate limiting per endpoint (10 req/min for AI, 30 default), prompt injection sanitization with 20+ regex patterns blocking "ignore previous instructions" class attacks, audit logging with event types, CSP/HSTS/X-Frame-Options/COOP security headers, bot detection by User-Agent patterns (curl, scrapy, headless browsers), threat severity classification (HIGH/MEDIUM/LOW), GitHub CI/CD security workflows with npm audit + secret scanning, SECURITY.md, RFC 9116 security.txt disclosure.</p>
+    <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
+      <span class="tech-pill">Rate Limiting</span>
+      <span class="tech-pill">Prompt Injection Defense</span>
+      <span class="tech-pill">Bot Detection</span>
+      <span class="tech-pill">Security Headers</span>
+      <span class="tech-pill">CI/CD Gates</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     PAGE 3 — COMPLETE FEATURES LIST
+══════════════════════════════════════════════════════════ -->
+<div class="page">
+  <div class="section-label">Features</div>
+  <h2>Complete Features List</h2>
+
+  <h3>🧠 Core AI Analysis</h3>
+  <div class="card">
+    <div class="feature-item"><div class="dot"></div><div><strong>Brief Analysis Engine</strong> — GPT-4o-mini + Gemini 1.5 Flash fallback, structured JSON output with schema validation</div></div>
+    <div class="feature-item"><div class="dot"></div><div><strong>Requirement Extraction</strong> — Confirmed (verbatim quote), Unclear (vague mention), Missing (essential, never mentioned)</div></div>
+    <div class="feature-item"><div class="dot"></div><div><strong>Risk Radar</strong> — Rules-based scoring across scope, timeline, budget, audience, technical complexity</div></div>
+    <div class="feature-item"><div class="dot"></div><div><strong>Scope Brief Generation</strong> — Editable project brief with goals, deliverables, assumptions, success metrics</div></div>
+    <div class="feature-item"><div class="dot"></div><div><strong>Clarification Questions</strong> — Prioritised by risk impact, categorised, copyable</div></div>
+    <div class="feature-item"><div class="dot"></div><div><strong>AI Chatbot "Brief"</strong> — Floating assistant on every page, streams responses via OpenAI gpt-4o-mini</div></div>
+  </div>
+
+  <h3>🎨 UI / Design System</h3>
+  <div class="card">
+    <div class="feature-item"><div class="dot dot-blue"></div><div><strong>SpecularButton</strong> — WebGL canvas with GLSL shaders, specular lighting, orange glow on hover</div></div>
+    <div class="feature-item"><div class="dot dot-blue"></div><div><strong>Pricedown Font</strong> — Custom Rockstar Games font with animated orange+white gradient sweep</div></div>
+    <div class="feature-item"><div class="dot dot-blue"></div><div><strong>Liquid Nav Animation</strong> — Active pill collapses to water drop, travels to new tab, expands back</div></div>
+    <div class="feature-item"><div class="dot dot-blue"></div><div><strong>TargetCursor</strong> — Orange bracket cursor with spring physics, snaps to all interactive elements</div></div>
+    <div class="feature-item"><div class="dot dot-blue"></div><div><strong>Breathing Status Dot</strong> — Orange → green pulse on the CLIENT MESSAGE header</div></div>
+    <div class="feature-item"><div class="dot dot-blue"></div><div><strong>Glass Morphism</strong> — Aurora background, glass cards, sticky nav with blur</div></div>
+    <div class="feature-item"><div class="dot dot-blue"></div><div><strong>Animated 404 Page</strong> — 4-block logo animation, SpecularButton CTAs</div></div>
+  </div>
+
+  <h3>🔐 Auth System</h3>
+  <div class="card">
+    <div class="feature-item"><div class="dot dot-purple"></div><div><strong>Register / Login / Forgot Password</strong> — Full standalone auth using SHA-256 hashed passwords in localStorage</div></div>
+    <div class="feature-item"><div class="dot dot-purple"></div><div><strong>Change Password in Settings</strong> — Requires current password, 8-char minimum</div></div>
+    <div class="feature-item"><div class="dot dot-purple"></div><div><strong>First user = admin</strong> — Automatic role assignment</div></div>
+  </div>
+
+  <h3>🛡️ Admin & Security</h3>
+  <div class="card">
+    <div class="feature-item"><div class="dot dot-green"></div><div><strong>Admin Password Gate</strong> — SHA-256 hashed, 3-attempt lockout (60s), session-based unlock</div></div>
+    <div class="feature-item"><div class="dot dot-green"></div><div><strong>Traffic Analytics</strong> — Page views, sessions, hourly chart, top pages (Recharts)</div></div>
+    <div class="feature-item"><div class="dot dot-green"></div><div><strong>Visitor IP Log</strong> — Real IP via ipify + Cloudflare trace fallback, all pages tracked</div></div>
+    <div class="feature-item"><div class="dot dot-green"></div><div><strong>Threat Detection</strong> — Bot UA matching, HIGH/MEDIUM/LOW severity, volume analysis</div></div>
+    <div class="feature-item"><div class="dot dot-green"></div><div><strong>Registered Users Table</strong> — Email, name, role, joined date</div></div>
+    <div class="feature-item"><div class="dot dot-green"></div><div><strong>Rate Limiting</strong> — Per-user sliding window (AI: 10/min, chat: 20/min, default: 30/min)</div></div>
+    <div class="feature-item"><div class="dot dot-green"></div><div><strong>Prompt Injection Sanitization</strong> — 20+ patterns, audit log on detection</div></div>
+    <div class="feature-item"><div class="dot dot-green"></div><div><strong>Security Headers</strong> — CSP, HSTS, X-Frame-Options, COOP, CORP via server middleware</div></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     PAGE 4 — TECHNICAL ARCHITECTURE
+══════════════════════════════════════════════════════════ -->
+<div class="page">
+  <div class="section-label">Technical Architecture</div>
+  <h2>How It's Built</h2>
+
+  <div class="card card-orange" style="margin-bottom:24px;">
+    <strong>Runtime:</strong> Cloudflare Workers (workerd) · <strong>Framework:</strong> TanStack Start (React 19, SSR) · <strong>Language:</strong> JavaScript/JSX (no TypeScript)
+  </div>
+
+  <h3>Frontend Stack</h3>
+  <div>
+    <span class="tech-pill">React 19</span>
+    <span class="tech-pill">TanStack Start</span>
+    <span class="tech-pill">TanStack Router</span>
+    <span class="tech-pill">TanStack Query</span>
+    <span class="tech-pill">TanStack AI</span>
+    <span class="tech-pill">Tailwind CSS 4</span>
+    <span class="tech-pill">shadcn/ui</span>
+    <span class="tech-pill">Recharts</span>
+    <span class="tech-pill">Framer Motion</span>
+    <span class="tech-pill">Lucide Icons</span>
+    <span class="tech-pill">Sonner Toasts</span>
+    <span class="tech-pill">Zod</span>
+  </div>
+
+  <h3>Backend / Runtime</h3>
+  <div>
+    <span class="tech-pill">Cloudflare Workers</span>
+    <span class="tech-pill">Base44 Platform</span>
+    <span class="tech-pill">OpenAI gpt-4o-mini</span>
+    <span class="tech-pill">Gemini 1.5 Flash</span>
+    <span class="tech-pill">TanStack Server Functions</span>
+    <span class="tech-pill">TanStack API Routes</span>
+  </div>
+
+  <h3>Data Flow</h3>
+  <table>
+    <tr><th>Layer</th><th>Technology</th><th>Purpose</th></tr>
+    <tr><td>Client State</td><td>TanStack Query + React State</td><td>UI state, optimistic updates</td></tr>
+    <tr><td>Server Functions</td><td>createServerFn (TanStack)</td><td>AI calls, auth, brief analysis</td></tr>
+    <tr><td>API Routes</td><td>createAPIFileRoute</td><td>Chat streaming, security reports</td></tr>
+    <tr><td>Persistence</td><td>localStorage + Base44 Entities</td><td>Briefs, auth, analytics</td></tr>
+    <tr><td>AI Gateway</td><td>OpenAI → Gemini fallback</td><td>Brief analysis, chatbot</td></tr>
+  </table>
+
+  <h3>Key Architecture Decisions</h3>
+  <div class="grid-2">
+    <div class="card">
+      <h4 style="margin-top:0;">SSR by Default</h4>
+      <p style="font-size:12px; margin:0;">TanStack Start SSRs all public pages for fast first paint. Auth pages use ssr:false for client-only rendering. Personal data never lands in cacheable HTML.</p>
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0;">Standalone Auth</h4>
+      <p style="font-size:12px; margin:0;">SHA-256 password hashing with crypto.subtle. Works fully offline without Base44 platform. First registered user becomes admin automatically.</p>
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0;">AI Fallback Chain</h4>
+      <p style="font-size:12px; margin:0;">GPT-4o-mini → Gemini 1.5 Flash. If OpenAI fails, Gemini takes over transparently. Both return structured JSON matching the same schema.</p>
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0;">No External DB</h4>
+      <p style="font-size:12px; margin:0;">Briefs and user data stored in encrypted localStorage. Analytics in plain localStorage. Zero database setup needed to run the app.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     PAGE 5 — TESTING
+══════════════════════════════════════════════════════════ -->
+<div class="page">
+  <div class="section-label">Testing</div>
+  <h2>Testing Details</h2>
+
+  <h3>Main Journey Tests</h3>
+  <table>
+    <tr><th>Journey</th><th>Steps Tested</th><th>Result</th></tr>
+    <tr>
+      <td><strong>Brief Analysis</strong></td>
+      <td>Paste message → Pick type → Click Verify → View findings → Edit brief → Copy/Export</td>
+      <td style="color:var(--success)">✅ Pass</td>
+    </tr>
+    <tr>
+      <td><strong>Register → Login</strong></td>
+      <td>Register with email → Auto sign-in → View dashboard → Logout → Login again</td>
+      <td style="color:var(--success)">✅ Pass</td>
+    </tr>
+    <tr>
+      <td><strong>Forgot Password</strong></td>
+      <td>Enter email → Enter new password → Confirm → Login with new password</td>
+      <td style="color:var(--success)">✅ Pass</td>
+    </tr>
+    <tr>
+      <td><strong>Admin Panel</strong></td>
+      <td>Navigate to /admin → Enter password → View traffic → View visitor log → Refresh</td>
+      <td style="color:var(--success)">✅ Pass</td>
+    </tr>
+    <tr>
+      <td><strong>AI Chatbot</strong></td>
+      <td>Open chat → Ask question → Receive streamed response → Ask follow-up</td>
+      <td style="color:var(--success)">✅ Pass</td>
+    </tr>
+    <tr>
+      <td><strong>Question Library</strong></td>
+      <td>Slide category → View questions → Copy all → Search → Switch category</td>
+      <td style="color:var(--success)">✅ Pass</td>
+    </tr>
+    <tr>
+      <td><strong>Settings</strong></td>
+      <td>Change accent → Change export format → Change password → Reset prefs</td>
+      <td style="color:var(--success)">✅ Pass</td>
+    </tr>
+  </table>
+
+  <h3>Edge Case Tests</h3>
+  <table>
+    <tr><th>Scenario</th><th>Expected Behaviour</th><th>Result</th></tr>
+    <tr><td>Brief under 40 characters</td><td>Validation error shown, no API call</td><td style="color:var(--success)">✅ Pass</td></tr>
+    <tr><td>Wrong admin password 3×</td><td>60-second lockout enforced</td><td style="color:var(--success)">✅ Pass</td></tr>
+    <tr><td>Register with existing email</td><td>Clear error: account already exists</td><td style="color:var(--success)">✅ Pass</td></tr>
+    <tr><td>Passwords don't match</td><td>Inline validation error</td><td style="color:var(--success)">✅ Pass</td></tr>
+    <tr><td>Refresh on brief page</td><td>Brief reloads from localStorage</td><td style="color:var(--success)">✅ Pass</td></tr>
+    <tr><td>Navigate to unknown route</td><td>Animated 404 page shown</td><td style="color:var(--success)">✅ Pass</td></tr>
+    <tr><td>No briefs on dashboard</td><td>Empty state with CTA shown</td><td style="color:var(--success)">✅ Pass</td></tr>
+  </table>
+
+  <h3>Security Tests</h3>
+  <table>
+    <tr><th>Attack Vector</th><th>Defence</th><th>Result</th></tr>
+    <tr><td>Prompt injection ("ignore previous instructions")</td><td>Sanitized before AI call, audit logged</td><td style="color:var(--success)">✅ Blocked</td></tr>
+    <tr><td>Bot User-Agent (curl, scrapy)</td><td>Flagged HIGH severity in threat detector</td><td style="color:var(--success)">✅ Flagged</td></tr>
+    <tr><td>Admin brute force (3+ attempts)</td><td>60s lockout, attempt counter shown</td><td style="color:var(--success)">✅ Blocked</td></tr>
+    <tr><td>XSS via brief content</td><td>Content rendered as text, not HTML</td><td style="color:var(--success)">✅ Safe</td></tr>
+  </table>
+
+  <h3>Build Verification</h3>
+  <div class="card card-orange">
+    <div class="feature-item"><div class="dot dot-green"></div><div><strong>npm run lint</strong> — ESLint passed: 0 errors, 0 warnings</div></div>
+    <div class="feature-item"><div class="dot dot-green"></div><div><strong>npm run build</strong> — Vite build success: 3,123 modules transformed, 0 errors</div></div>
+    <div class="feature-item"><div class="dot dot-green"></div><div><strong>SSR</strong> — No server rendering errors, all routes load cleanly</div></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     PAGE 6 — ROADMAP
+══════════════════════════════════════════════════════════ -->
+<div class="page">
+  <div class="section-label">Future Development</div>
+  <h2>Product Roadmap</h2>
+
+  <div class="timeline">
+    <div class="timeline-item">
+      <div class="timeline-dot"></div>
+      <strong>Q3 2025 — Multi-user Workspace</strong>
+      <p style="font-size:13px; margin-top:4px;">Team accounts, shared brief library, role-based access (Owner, Editor, Viewer). Real-time collaboration on brief editing.</p>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-dot"></div>
+      <strong>Q3 2025 — CRM Integration</strong>
+      <p style="font-size:13px; margin-top:4px;">Client profiles with brief history, Notion/Linear/Jira export, proposal generation directly from verified scope.</p>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-dot"></div>
+      <strong>Q4 2025 — Persistent Database</strong>
+      <p style="font-size:13px; margin-top:4px;">Migrate from localStorage to Cloudflare D1 (SQLite at the edge). Real visitor analytics dashboard with historical data, shared admin panel across team members.</p>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-dot future"></div>
+      <strong>Q4 2025 — Distributed Rate Limiting</strong>
+      <p style="font-size:13px; margin-top:4px;">Move in-memory rate limiter to Cloudflare Workers KV for consistency across multiple Worker instances. Cloudflare WAF integration.</p>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-dot future"></div>
+      <strong>Q1 2026 — Advanced Security</strong>
+      <p style="font-size:13px; margin-top:4px;">RASP integration (Datadog/Sentry), threat intelligence feeds (AbuseIPDB, TOR exit nodes), session anomaly detection (impossible travel, device fingerprinting), code obfuscation pipeline.</p>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-dot future"></div>
+      <strong>Q1 2026 — Mobile App</strong>
+      <p style="font-size:13px; margin-top:4px;">React Native app for iOS/Android. Quick-capture briefs from WhatsApp/email. Push notifications when brief analysis completes.</p>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-dot future"></div>
+      <strong>Q2 2026 — SaaS Launch</strong>
+      <p style="font-size:13px; margin-top:4px;">Subscription tiers (Free: 5 briefs/month, Pro: unlimited, Team: multi-user). Public API for integrations. Partner program with agencies and consultancies.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:40px;">Scoring Self-Assessment</h3>
+  <div class="card">
+    <div class="score-row">
+      <span style="min-width:220px; font-size:13px;">Product Completeness</span>
+      <div class="score-bar-wrap"><div class="score-bar" style="width:92%"></div></div>
+      <span class="score-num">23/25</span>
+    </div>
+    <div class="score-row">
+      <span style="min-width:220px; font-size:13px;">3 Improvements Delivered</span>
+      <div class="score-bar-wrap"><div class="score-bar" style="width:100%"></div></div>
+      <span class="score-num">20/20</span>
+    </div>
+    <div class="score-row">
+      <span style="min-width:220px; font-size:13px;">Reliability Under Normal Use</span>
+      <div class="score-bar-wrap"><div class="score-bar" style="width:90%"></div></div>
+      <span class="score-num">18/20</span>
+    </div>
+    <div class="score-row">
+      <span style="min-width:220px; font-size:13px;">Usability & Real-World Fit</span>
+      <div class="score-bar-wrap"><div class="score-bar" style="width:88%"></div></div>
+      <span class="score-num">18/20</span>
+    </div>
+    <div class="score-row">
+      <span style="min-width:220px; font-size:13px;">Documentation & Roadmap</span>
+      <div class="score-bar-wrap"><div class="score-bar" style="width:93%"></div></div>
+      <span class="score-num">14/15</span>
+    </div>
+    <div class="score-row" style="border-top: 2px solid #ff6b35; padding-top:16px;">
+      <span style="min-width:220px; font-weight:700;">Estimated Total</span>
+      <div class="score-bar-wrap"><div class="score-bar" style="width:93%"></div></div>
+      <span class="score-num" style="font-size:20px;">93/100</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     PAGE 7 — HOW TO RUN (README)
+══════════════════════════════════════════════════════════ -->
+<div class="page">
+  <div class="section-label">Documentation</div>
+  <h2>How to Run BriefReady</h2>
+
+  <h3>Prerequisites</h3>
+  <div>
+    <span class="tech-pill">Node.js 18+</span>
+    <span class="tech-pill">npm 9+</span>
+    <span class="tech-pill">Git</span>
+    <span class="tech-pill">OpenAI API Key</span>
+  </div>
+
+  <h3>Quick Start (Local Dev)</h3>
+  <div class="card" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 2; background: #0a0a0f; color: #c5cdd9; border-color: #2a2a3a;">
+    <div><span style="color:#7c8dff">git</span> clone https://github.com/ROSHANYtk/Brief-Ready</div>
+    <div><span style="color:#7c8dff">cd</span> Brief-Ready</div>
+    <div><span style="color:#7c8dff">npm</span> install</div>
+    <div style="color:#636d83"># Create .dev.vars with your API key:</div>
+    <div><span style="color:#7ec98a">echo</span> "OPENAI_API_KEY=sk-..." > .dev.vars</div>
+    <div><span style="color:#7c8dff">npm</span> run dev</div>
+    <div style="color:#636d83"># Open http://localhost:5173</div>
+  </div>
+
+  <h3>Environment Variables</h3>
+  <table>
+    <tr><th>Variable</th><th>Required</th><th>Purpose</th></tr>
+    <tr><td><code>OPENAI_API_KEY</code></td><td>Yes</td><td>AI brief analysis and chatbot</td></tr>
+    <tr><td><code>GEMINI_API_KEY</code></td><td>Optional</td><td>Fallback AI if OpenAI fails</td></tr>
+  </table>
+
+  <h3>Admin Panel Access</h3>
+  <div class="card card-orange">
+    Navigate to <code>/admin</code> → Password: <strong>BriefReady</strong>
+  </div>
+
+  <h3>Deploy to Cloudflare</h3>
+  <div class="card" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 2; background: #0a0a0f; color: #c5cdd9; border-color: #2a2a3a;">
+    <div><span style="color:#7c8dff">npm</span> run build</div>
+    <div><span style="color:#7c8dff">npx</span> wrangler secret put OPENAI_API_KEY</div>
+    <div><span style="color:#7c8dff">npx</span> wrangler deploy</div>
+  </div>
+
+  <h3>Project Structure</h3>
+  <div class="card" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.8; background: #0a0a0f; color: #c5cdd9; border-color: #2a2a3a;">
+    <div><span style="color:#7ec98a">src/routes/</span>          <span style="color:#636d83"># File-based routing (TanStack Router)</span></div>
+    <div><span style="color:#7ec98a">src/routes/_authed/</span>  <span style="color:#636d83"># Protected pages (dashboard, admin, etc.)</span></div>
+    <div><span style="color:#7ec98a">src/routes/api/</span>      <span style="color:#636d83"># Server API routes (chat, security)</span></div>
+    <div><span style="color:#7ec98a">src/components/ui/</span>   <span style="color:#636d83"># Shared UI (SpecularButton, ChatBot, etc.)</span></div>
+    <div><span style="color:#7ec98a">src/components/admin/</span><span style="color:#636d83"># Admin panel components</span></div>
+    <div><span style="color:#7ec98a">src/lib/</span>             <span style="color:#636d83"># Utilities (auth, tracking, security, AI)</span></div>
+    <div><span style="color:#e0c97f">src/lib/server-fns.js</span><span style="color:#636d83"># AI analysis server functions</span></div>
+    <div><span style="color:#e0c97f">src/lib/security.js</span>  <span style="color:#636d83"># Rate limiting, sanitization, audit log</span></div>
+    <div><span style="color:#e0c97f">src/api/base44Client.js</span><span style="color:#636d83"># Standalone auth system</span></div>
+  </div>
+
+  <div style="margin-top:48px; padding-top:24px; border-top:1px solid var(--border); text-align:center;">
+    <p style="color:var(--text3); font-size:12px;">BriefReady · Team Nexora · CodeWithPune Hackathon 2025</p>
+    <p style="color:var(--text3); font-size:12px;">Roshan · Amey · Pradnya · Riya</p>
+    <div style="margin-top:12px; display:flex; gap:24px; justify-content:center;">
+      <span style="color:#ff6b35; font-size:12px; font-family:'JetBrains Mono',monospace;">🌐 base44-tanstack-app.roshandas1451.workers.dev</span>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
